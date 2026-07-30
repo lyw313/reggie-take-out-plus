@@ -1,6 +1,60 @@
 # 瑞吉外卖升级版（Reggie Take-Out Plus）
 
-基于黑马/传智「瑞吉外卖」教学项目二次开发的**功能增强版**外卖系统。在保留标准点餐、后台管理能力的基础上，升级了登录鉴权架构，并新增**客服聊天、优惠券、订单评价、经营数据统计**等业务模块，更贴近真实外卖业务场景。
+[![Java](https://img.shields.io/badge/Java-8-orange.svg)](https://www.oracle.com/java/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-2.4.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![MyBatis-Plus](https://img.shields.io/badge/MyBatis--Plus-3.4.2-blue.svg)](https://baomidou.com/)
+[![Redis](https://img.shields.io/badge/Redis-Token%20Auth-red.svg)](https://redis.io/)
+[![WebSocket](https://img.shields.io/badge/WebSocket-Chat-purple.svg)](https://developer.mozilla.org/docs/Web/API/WebSocket)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Stars](https://img.shields.io/github/stars/lyw313/reggie-take-out-plus?style=social)](https://github.com/lyw313/reggie-take-out-plus)
+
+基于黑马 / 传智「瑞吉外卖」教学项目二次开发的**功能增强版**外卖系统。在保留标准点餐、后台管理能力的基础上，升级了登录鉴权架构，并新增 **客服聊天、优惠券、订单评价、经营数据统计** 等业务模块，更贴近真实外卖业务场景。
+
+> 适合课程大作业、毕业设计扩展演示，或作为学习 **Spring Boot + Redis + WebSocket** 的综合实践项目。
+
+**仓库地址：** https://github.com/lyw313/reggie-take-out-plus
+
+---
+
+## 目录
+
+- [项目截图](#项目截图)
+- [项目介绍](#项目介绍)
+- [技术栈](#技术栈)
+- [环境要求](#环境要求)
+- [配置成自己的项目](#配置成自己的项目)
+- [启动项目](#启动项目)
+- [升级功能模块](#与标准瑞吉外卖对比升级功能模块)
+- [当前不足与后续优化](#当前不足与后续优化方向)
+- [致谢](#致谢)
+
+---
+
+## 项目截图
+
+### 用户端
+
+| 店铺客服（WebSocket） | 优惠券中心 | 菜品评价 |
+|:---:|:---:|:---:|
+| ![用户端客服](docs/screenshots/01-front-chat.png) | ![优惠券中心](docs/screenshots/02-front-coupon.png) | ![菜品评价](docs/screenshots/03-front-dish-comment.png) |
+
+### 管理端
+
+**客服工作台**
+
+![管理端客服工作台](docs/screenshots/04-admin-chat.png)
+
+**评论管理**
+
+![评论管理](docs/screenshots/05-admin-comment.png)
+
+**优惠券管理**
+
+![优惠券管理](docs/screenshots/06-admin-coupon.png)
+
+**数据统计大屏**
+
+![数据统计](docs/screenshots/07-admin-statistics.png)
 
 ---
 
@@ -10,8 +64,6 @@
 
 - **管理端（Backend）**：员工登录、分类 / 菜品 / 套餐 / 订单 / 员工管理，以及统计大屏、优惠券、评价审核、客服工作台
 - **用户端（Front）**：短信验证码登录、点餐加购、地址管理、下单支付流程、优惠券领取与使用、订单评价、在线客服
-
-适合作为课程大作业、毕设扩展演示，或作为学习 Spring Boot + Redis + WebSocket 的综合实践项目。
 
 ---
 
@@ -48,8 +100,8 @@
 ### 1. 克隆仓库
 
 ```bash
-git clone <你的仓库地址>
-cd reggie_take_out
+git clone https://github.com/lyw313/reggie-take-out-plus.git
+cd reggie-take-out-plus
 ```
 
 ### 2. 修改配置文件
@@ -102,13 +154,7 @@ mysql -uroot -p reggie < src/main/resources/sql/upgrade.sql
 
 ### 4. 准备图片目录
 
-按 `reggie.path` 创建本地目录，例如 Windows 下：
-
-```text
-D:\img\
-```
-
-可将课程资料中的菜品图片拷入该目录，否则菜品图可能显示默认占位图。
+按 `reggie.path` 创建本地目录，例如 Windows 下 `D:\img\`。可将课程资料中的菜品图片拷入该目录，否则菜品图可能显示默认占位图。
 
 ---
 
@@ -209,25 +255,25 @@ mvn spring-boot:run -DskipTests
 ## 项目结构（简要）
 
 ```text
-reggie_take_out
-├── pom.xml
+reggie-take-out-plus
+├── LICENSE
 ├── README.md
+├── docs/screenshots/            # 项目演示截图
+├── pom.xml
 └── src/main
     ├── java/com/itheima/reggie
-    │   ├── ReggieApplication.java
     │   ├── controller/          # 业务接口（含 chat / coupon / comment / statistics）
-    │   ├── service/             # 业务逻辑
-    │   ├── mapper/              # MyBatis-Plus Mapper
-    │   ├── entity/              # 实体
-    │   ├── filter/              # 登录校验过滤器
-    │   ├── config/              # Redis / WebSocket / WebMvc 等配置
-    │   └── utils/               # Token、验证码、短信工具
+    │   ├── service/
+    │   ├── mapper/
+    │   ├── entity/
+    │   ├── filter/
+    │   ├── config/              # Redis / WebSocket / WebMvc
+    │   └── utils/
     └── resources
         ├── application.yml
         ├── backend/             # 管理端静态资源
         ├── front/               # 用户端静态资源
-        ├── sql/upgrade.sql      # 升级模块建表脚本
-        └── db/                  # 辅助 SQL / 测试种子数据
+        └── sql/upgrade.sql      # 升级模块建表脚本
 ```
 
 ---
@@ -263,10 +309,12 @@ reggie_take_out
 
 感谢黑马程序员 / 传智教育「瑞吉外卖」教学项目打下的扎实基础；感谢 Spring Boot、MyBatis-Plus、Redis、Vue、Element UI、Vant、ECharts 等开源社区；也感谢在开发与调试过程中给予帮助的同学与老师。
 
-若本仓库对你的学习或作业有帮助，欢迎 Star ⭐ 或提出 Issue / PR。
+如果这个项目对你有帮助，欢迎点个 **Star ⭐**，或提交 Issue / PR。
+
+也可以在掘金 / CSDN / 博客园写一篇「瑞吉外卖升级实践」文章并挂上本仓库链接，这是学生项目获取真实访问量最有效的方式之一。
 
 ---
 
 ## License
 
-本项目仅供学习与交流使用，请勿用于商业用途。
+本项目基于 [MIT License](./LICENSE) 开源，仅供学习与交流使用。
