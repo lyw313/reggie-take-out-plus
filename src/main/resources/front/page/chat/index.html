@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>在线客服</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .chat-container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            max-width: 750px;
+            margin: 0 auto;
+            background: #fff;
+        }
+
+        /* 头部 */
+        .chat-header {
+            padding: 12px 15px;
+            background: #ffc200;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .chat-header .back-btn {
+            font-size: 14px;
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: 4px;
+            transition: background 0.2s;
+            min-width: 50px;
+        }
+        .chat-header .back-btn:hover {
+            background: rgba(0,0,0,0.1);
+        }
+        .chat-header .title {
+            font-size: 16px;
+            font-weight: bold;
+            flex: 1;
+            text-align: center;
+        }
+        .chat-header .status {
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 50px;
+            justify-content: flex-end;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #95a5a6;
+        }
+        .status-dot.online { background: #2ecc71; }
+        .status-dot.offline { background: #e74c3c; }
+
+        /* 消息列表 */
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            background: #f8f9fa;
+        }
+
+        .message {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .message.self { flex-direction: row-reverse; }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: #666;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+        .message-content {
+            max-width: 65%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.5;
+            word-break: break-all;
+        }
+        .message.other .message-content {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            color: #333;
+            border-top-left-radius: 2px;
+        }
+        .message.self .message-content {
+            background: #ffc200;
+            color: #333;
+            border-top-right-radius: 2px;
+        }
+
+        .message-time {
+            font-size: 11px;
+            color: #999;
+            margin-top: 4px;
+            text-align: center;
+        }
+
+        /* 输入区 */
+        .chat-input {
+            padding: 10px 15px;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            background: #fff;
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            outline: none;
+            font-size: 14px;
+            -webkit-appearance: none;
+        }
+        .chat-input button {
+            padding: 10px 18px;
+            background: #ffc200;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #333;
+            font-weight: bold;
+        }
+        .chat-input button:disabled { background: #ddd; color: #999; }
+
+        /* 空状态 */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+        }
+        .empty-state button {
+            margin-top: 20px;
+            padding: 12px 30px;
+            background: #ffc200;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="chat-container">
+    <!-- 头部 -->
+    <div class="chat-header">
+        <div class="back-btn" onclick="goBack()">← 返回</div>
+        <div class="title" id="chatTitle">在线客服</div>
+        <div class="status">
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">连接中...</span>
+        </div>
+    </div>
+
+    <!-- 消息区 -->
+    <div class="chat-messages" id="messageContainer">
+        <div class="empty-state" id="emptyState">
+            <p>暂无会话</p>
+            <button onclick="createSession()">开始咨询</button>
+        </div>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="chat-input" id="inputArea" style="display:none;">
+        <input type="text" id="messageInput" placeholder="输入消息..."
+               onkeypress="if(event.key==='Enter') sendMessage()">
+        <button onclick="sendMessage()" id="sendBtn">发送</button>
+    </div>
+</div>
+
+<script>
+    // ========== 配置 ==========
+    var BASE_URL = '';
+    var urlParams = new URLSearchParams(location.search);
+    var token = urlParams.get('token') || localStorage.getItem('userToken') || sessionStorage.getItem('userToken');
+    var storeId = urlParams.get('storeId') || '1';
+
+    console.log('获取到的token:', token ? '存在' : '不存在');
+    console.log('获取到的storeId:', storeId);
+
+    if (!token) {
+        alert('请先登录');
+        var protocol = window.location.protocol;
+        var host = window.location.host;
+        var loginUrl = protocol + '//' + host + '/front/page/login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = loginUrl;
+    }
+
+    // ========== API 封装 ==========
+    var api = {
+        request: function(url, options) {
+            options = options || {};
+            var headers = {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token
+            };
+            if (options.headers) {
+                for (var k in options.headers) {
+                    headers[k] = options.headers[k];
+                }
+            }
+            return fetch(BASE_URL + url, {
+                method: options.method || 'GET',
+                headers: headers,
+                body: options.body
+            }).then(function(res) {
+                if (!res.ok) {
+                    throw new Error('HTTP错误: ' + res.status);
+                }
+                return res.json();
+            });
+        },
+
+        createSession: function(storeId, initialMessage) {
+            return this.request('/chat/session', {
+                method: 'POST',
+                body: JSON.stringify({ storeId: storeId, initialMessage: initialMessage })
+            });
+        },
+
+        getSessions: function() {
+            return this.request('/chat/sessions');
+        },
+
+        getMessages: function(sessionId) {
+            return this.request('/chat/message/' + sessionId);
+        },
+
+        sendMessage: function(sessionId, content, msgType) {
+            msgType = msgType || 0;
+            return this.request('/chat/message/send', {
+                method: 'POST',
+                body: JSON.stringify({ sessionId: sessionId, content: content, msgType: msgType })
+            });
+        },
+
+        markRead: function(sessionId) {
+            return this.request('/chat/message/read/' + sessionId, { method: 'POST' });
+        },
+
+        closeSession: function(sessionId) {
+            return this.request('/chat/close/' + sessionId, { method: 'POST' });
+        }
+    };
+
+    // ========== 状态 ==========
+    var currentSession = null;
+    var ws = null;
+    var sessions = [];
+    var pollTimer = null;
+    var isSending = false; // 添加一个锁
+    var displayedMessageIds = new Set(); // 🔑 记录已显示的消息 ID
+
+    // ========== 初始化 ==========
+    function init() {
+        loadSessions();
+        pollTimer = setInterval(loadSessions, 5000);
+    }
+
+    // 生成唯一消息 ID
+    function generateMessageId() {
+        return Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+    }
+    // ========== 加载会话列表 ==========
+    function loadSessions() {
+        api.getSessions().then(function(res) {
+            if (res.code === 1 && res.data) {
+                sessions = res.data || [];
+                var active = null;
+                for (var i = 0; i < sessions.length; i++) {
+                    if (sessions[i].status === 0) {
+                        active = sessions[i];
+                        break;
+                    }
+                }
+                if (active && !currentSession) {
+                    enterSession(active);
+                }
+            }
+        }).catch(function(e) {
+            console.error('加载会话失败', e);
+        });
+    }
+
+    // ========== 创建会话 ==========
+    function createSession() {
+        console.log('开始咨询被点击');
+        api.createSession(storeId, '用户发起咨询').then(function(res) {
+            console.log('创建会话返回:', res);
+            if (res.code === 1) {
+                enterSession(res.data);
+            } else {
+                alert('创建会话失败: ' + (res.msg || '未知错误'));
+            }
+        }).catch(function(e) {
+            console.error('创建会话异常:', e);
+            alert('创建会话失败: ' + e.message);
+        });
+    }
+
+    // ========== 进入会话 ==========
+    function enterSession(session) {
+        if (currentSession && currentSession.id == session.id) {
+            return;
+        }
+
+        currentSession = session;
+        document.getElementById('chatTitle').textContent = '店铺客服';
+        document.getElementById('emptyState').style.display = 'none';
+        document.getElementById('inputArea').style.display = 'flex';
+
+        api.getMessages(session.id).then(function(res) {
+            if (res.code === 1) {
+                renderMessages(res.data || []);
+            }
+        }).catch(function(e) {
+            console.error('加载消息失败', e);
+        });
+
+        api.markRead(session.id);
+        connectWebSocket(session.id);
+    }
+
+    // ========== 渲染消息 ==========
+    function renderMessages(messages) {
+        var container = document.getElementById('messageContainer');
+
+        if (messages.length === 0) {
+            container.innerHTML = '<div style="text-align:center;padding:20px;color:#999;">暂无消息，开始聊天吧</div>';
+            return;
+        }
+
+        var html = '';
+        for (var i = 0; i < messages.length; i++) {
+            html += formatMessage(messages[i]);
+        }
+        container.innerHTML = html;
+        scrollToBottom();
+    }
+
+    function formatMessage(msg) {
+        var time = msg.createTime ? new Date(msg.createTime).toLocaleString() : '';
+        var isSelf = msg.senderType === 0;
+
+        var html = '<div class="message ' + (isSelf ? 'self' : 'other') + '">';
+        if (!isSelf) {
+            html += '<div class="avatar">客</div>';
+        }
+        html += '<div>';
+        html += '<div class="message-content">' + escapeHtml(msg.content) + '</div>';
+        html += '<div class="message-time">' + time + '</div>';
+        html += '</div>';
+        html += '</div>';
+        return html;
+    }
+
+
+
+    function sendMessage() {
+        var input = document.getElementById('messageInput');
+        var btn = document.getElementById('sendBtn');
+        var content = input.value.trim();
+
+        if (!content || !currentSession) return;
+        if (isSending) return;
+
+        isSending = true;
+        input.value = '';
+        btn.disabled = true;
+
+        // 🔑 生成唯一 ID
+        var messageId = generateMessageId();
+
+        // 先本地显示，带上 messageId
+        appendMessage({
+            senderType: 0,
+            content: content,
+            createTime: new Date().toISOString(),
+            messageId: messageId  // 本地消息的 ID
+        });
+
+        // 发送给后端（带上 messageId）
+        api.sendMessage(currentSession.id, content, 0, messageId).then(function(res) {
+            if (res.code !== 1) {
+                alert('发送失败: ' + (res.msg || '未知错误'));
+            }
+        }).catch(function(e) {
+            alert('发送失败');
+        }).then(function() {
+            btn.disabled = false;
+            isSending = false;
+        });
+    }
+
+    function appendMessage(msg) {
+        var container = document.getElementById('messageContainer');
+
+        // 🔑 去重检查：如果这条消息已经显示过，跳过
+        var msgId = msg.messageId || msg.id;
+        if (msgId && displayedMessageIds.has(msgId)) {
+            return; // 已显示过，不再重复添加
+        }
+
+        // 记录已显示的消息 ID
+        if (msgId) {
+            displayedMessageIds.add(msgId);
+        }
+
+        var div = document.createElement('div');
+        div.innerHTML = formatMessage(msg);
+        container.appendChild(div.firstElementChild);
+        scrollToBottom();
+    }
+
+    // ========== WebSocket ==========
+    function connectWebSocket(sessionId) {
+        if (ws) {
+            ws.onclose = null;
+            ws.close();
+            ws = null;
+        }
+
+        var wsUrl = 'ws://' + location.host + '/ws/chat?type=user&token=' + token + '&sessionId=' + sessionId;
+        console.log('连接 WebSocket:', wsUrl);
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = function() {
+            console.log('WebSocket 已连接');
+            updateStatus(true, '在线');
+        };
+
+        ws.onmessage = function(event) {
+            try {
+                var msg = JSON.parse(event.data);
+                handleWebSocketMessage(msg);
+            } catch (e) {
+                console.error('消息解析失败', e);
+            }
+        };
+
+        ws.onclose = function() {
+            console.log('WebSocket 断开');
+            updateStatus(false, '已断开');
+            ws = null;
+            setTimeout(function() {
+                if (currentSession && currentSession.id == sessionId && !ws) {
+                    connectWebSocket(sessionId);
+                }
+            }, 3000);
+        };
+
+        ws.onerror = function(e) {
+            console.error('WebSocket 错误', e);
+            updateStatus(false, '连接错误');
+        };
+    }
+
+    function handleWebSocketMessage(msg) {
+        if (msg.type === 'CHAT') {
+            if (currentSession && msg.sessionId == currentSession.id) {
+                // 🔑 如果是自己发送的消息，不要重复显示
+                // 判断方式：senderType === 0 表示用户自己
+                if (msg.senderType === 0) {
+                    return; // 跳过自己的消息
+                }
+                appendMessage(msg);
+                api.markRead(msg.sessionId);
+            }
+        }
+    }
+
+    // ========== 返回按钮 ==========
+    function goBack() {
+        console.log('返回按钮被点击');
+        window.location.href = '/front/page/user.html';
+    }
+
+    // ========== 工具函数 ==========
+    function updateStatus(online, text) {
+        var dot = document.getElementById('statusDot');
+        var txt = document.getElementById('statusText');
+        if (online) {
+            dot.classList.add('online');
+            dot.classList.remove('offline');
+        } else {
+            dot.classList.add('offline');
+            dot.classList.remove('online');
+        }
+        txt.textContent = text;
+    }
+
+    function scrollToBottom() {
+        var container = document.getElementById('messageContainer');
+        if (container) {
+            container.scrollTop = container.scrollHeight;
+        }
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        var div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // 页面关闭清理
+    window.onbeforeunload = function() {
+        if (ws) ws.close();
+        if (pollTimer) clearInterval(pollTimer);
+    };
+
+    // 启动
+    init();
+</script>
+</body>
+</html>

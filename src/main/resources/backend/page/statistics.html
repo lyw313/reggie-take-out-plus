@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数据统计大屏</title>
+  <link rel="stylesheet" href="../plugins/element-ui/index.css" />
+  <link rel="stylesheet" href="../styles/common.css" />
+  <link rel="stylesheet" href="../styles/page.css" />
+  <style>
+    .stat-container{ padding: 18px 24px }
+    .toolbar{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px }
+    .stat-cards{ display:flex; gap:16px; margin-bottom:18px }
+    .stat-card{ flex:1; background:#fff; padding:18px 16px; border-radius:6px; box-shadow:0 1px 3px rgba(0,0,0,0.06); min-width:160px }
+    .stat-card .label{ color:#888; font-size:12px }
+    .stat-card .value{ font-size:22px; font-weight:700; margin-top:6px }
+    .charts{ display:flex; gap:16px }
+    .chart{ background:#fff; padding:12px; border-radius:6px; flex:1; min-height:200px }
+    .chart-large{ flex:2; min-height:320px }
+    /* Make charts and cards responsive */
+    @media (max-width: 1000px){
+      .stat-cards{ flex-direction:column }
+      .charts{ flex-direction:column }
+    }
+  </style>
+</head>
+<body>
+  <div id="stat-app" class="dashboard-container" v-loading="loading">
+    <div class="container stat-container">
+      <div class="stat-cards">
+        <div class="stat-card">
+          <div class="label">今日营业额</div>
+          <div class="value">￥{{ formatCurrency(today.todayTurnover) }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">今日订单数</div>
+          <div class="value">{{ today.todayOrderCount || 0 }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">今日新增用户</div>
+          <div class="value">{{ today.todayUserCount || 0 }}</div>
+        </div>
+        <div class="stat-card">
+          <div class="label">订单完成率</div>
+          <div class="value">{{ formatPercent(today.completeOrderRate) }}</div>
+        </div>
+      </div>
+
+      <div class="charts">
+        <div class="chart chart-large">
+          <div id="turnoverChart" style="height:320px"></div>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:16px">
+          <div class="chart" style="height:200px" id="dishChart"></div>
+          <div class="chart" style="height:200px" id="userChart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../plugins/vue/vue.js"></script>
+  <script src="../plugins/element-ui/index.js"></script>
+  <script src="../plugins/axios/axios.min.js"></script>
+  <script src="../js/request.js"></script>
+  <script src="../api/statistics.js"></script>
+  <!-- echarts via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+
+  <script>
+    new Vue({
+      el: '#stat-app',
+      data(){
+        return {
+          loading: false,
+          today: {},
+          turnoverChart: null,
+          dishChart: null,
+          userChart: null,
+          dateRange: null
+        }
+      },
+      mounted(){
+        this.turnoverChart = echarts.init(document.getElementById('turnoverChart'))
+        this.dishChart = echarts.init(document.getElementById('dishChart'))
+        this.userChart = echarts.init(document.getElementById('userChart'))
+        // default dateRange: last 7 days
+        const end = new Date();
+        const begin = new Date(); begin.setDate(end.getDate()-6);
+        this.dateRange = [this.fmtDate(begin), this.fmtDate(end)];
+        this.loadAll();
+        window.addEventListener('resize', () => {
+          this.turnoverChart.resize(); this.dishChart.resize(); this.userChart.resize();
+        })
+      },
+      methods: {
+        fmtDate(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0') },
+        formatCurrency(v){ try{ if(v===undefined || v===null) return '0.00'; return Number(v).toFixed(2); }catch(e){return '0.00'} },
+        formatPercent(v){ try{ return ((v||0)*100).toFixed(2) + '%'}catch(e){return '0.00%'} },
+        async loadAll(){
+          this.loading = true
+          try{
+            // today
+            const t = await getTodayStatistics()
+            this.today = t.data || t
+
+            // determine date range
+            const [beginDate, endDate] = this.dateRange || [this.fmtDate(new Date(Date.now()-6*24*3600*1000)), this.fmtDate(new Date())]
+
+            // turnover
+            const turnoverRes = await getTurnoverTrend({ beginDate, endDate })
+            const turnoverData = turnoverRes.data || turnoverRes
+            this.drawTurnover(turnoverData.dates || [], (turnoverData.turnover || []).map(x => Number(x||0)))
+
+            // dish top
+            const dishRes = await getDishTop({ topNum: 6 })
+            const dishData = dishRes.data || dishRes
+            this.drawDish(dishData || [])
+
+            // user trend
+            const userRes = await getUserTrend({ beginDate, endDate })
+            const userData = userRes.data || userRes
+            this.drawUser((userData.dates || []), (userData.newUsers || []), (userData.totalUsers || []))
+
+          }catch(e){
+            console.error(e)
+            this.$message.error('请求统计数据失败')
+          }finally{
+            this.loading = false
+          }
+        },
+        drawTurnover(dates, amounts){
+          const option = {
+            title:{ text: '营业额趋势', left:'center' },
+            tooltip:{ trigger:'axis', formatter: params => `${params[0].axisValue}<br/>营业额: ￥${params[0].data}` },
+            grid:{ left:'3%', right:'4%', bottom:'6%', containLabel:true, top:60 },
+            xAxis:{ type:'category', data: dates, axisLabel:{ rotate: 30 } },
+            yAxis:{ type:'value', axisLabel:{ formatter: v => '￥' + v } },
+            series:[{ name:'营业额', type:'line', data: amounts, smooth:true, areaStyle: {color: 'rgba(72, 132, 255, 0.12)'} }]
+          }
+          this.turnoverChart.setOption(option)
+        },
+        drawDish(list){
+          const names = list.map(it => it.name || it.NAME || '')
+          const vals = list.map(it => Number(it.totalNumber || it.total_number || 0))
+          const option = {
+            title:{ text: '菜品销量 TOP', left:'center' },
+            tooltip:{ trigger:'axis' },
+            grid:{ left:'3%', right:'3%', bottom:'6%', containLabel:true, top:60 },
+            xAxis:{ type:'category', data: names, axisLabel:{ rotate:30 } },
+            yAxis:{ type:'value' },
+            series:[{ name:'销量', type:'bar', data: vals, itemStyle:{ color:'#ffd666' } }]
+          }
+          this.dishChart.setOption(option)
+        },
+        drawUser(dates, newUsers, totalUsers){
+          const option = {
+            title:{ text: '用户增长趋势', left:'center' },
+            tooltip:{ trigger:'axis' },
+            legend:{ data:['新增用户','累计用户'], top:36 },
+            grid:{ left:'3%', right:'4%', bottom:'6%', containLabel:true, top:80 },
+            xAxis:{ type:'category', data: dates, axisLabel:{ rotate:30 } },
+            yAxis:{ type:'value' },
+            series:[
+              { name:'新增用户', type:'line', data: newUsers.map(n=>Number(n||0)), smooth:true, symbol:'circle', symbolSize:8 },
+              { name:'累计用户', type:'line', data: totalUsers.map(n=>Number(n||0)), smooth:true, symbol:'circle', symbolSize:8 }
+            ]
+          }
+          this.userChart.setOption(option)
+        }
+      }
+    })
+  </script>

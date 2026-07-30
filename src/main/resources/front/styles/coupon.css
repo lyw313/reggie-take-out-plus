@@ -1,0 +1,193 @@
+.coupon-app {
+    background: #f5f5f5;
+    min-height: 100vh;
+}
+
+.coupon-app .divHead {
+    background: linear-gradient(135deg, #ffc107, #ff9800);
+    padding: 15rem 10rem 10rem;  /* 改小 */
+}
+
+.coupon-app .divHead .divTitle {
+    color: #fff;
+    font-size: 18rem;  /* 改小 */
+    display: flex;
+    align-items: center;
+    padding-top: 5rem;
+}
+
+.coupon-app .divHead .divTitle i {
+    font-size: 20rem;  /* 改小 */
+    margin-right: 5rem;
+    cursor: pointer;
+}
+
+/* Tab切换 */
+.coupon-app .tabs {
+    display: flex;
+    background: #fff;
+    border-bottom: 1rem solid #eee;
+}
+
+.coupon-app .tabs .tab {
+    flex: 1;
+    text-align: center;
+    padding: 10rem 0;  /* 改小 */
+    font-size: 14rem;  /* 改小 */
+    color: #666;
+    cursor: pointer;
+    position: relative;
+}
+
+.coupon-app .tabs .tab.active {
+    color: #ff6633;
+    font-weight: bold;
+}
+
+.coupon-app .tabs .tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 30rem;  /* 改小 */
+    height: 2rem;
+    background: #ff6633;
+    border-radius: 1rem;
+}
+
+/* 优惠券卡片 */
+.coupon-app .coupon-list {
+    padding: 10rem;  /* 改小 */
+}
+
+.coupon-app .coupon-card {
+    background: #fff;
+    border-radius: 8rem;  /* 改小 */
+    margin-bottom: 10rem;
+    overflow: hidden;
+    display: flex;
+    box-shadow: 0 1rem 4rem rgba(0,0,0,0.06);
+}
+
+.coupon-app .coupon-card.disabled {
+    opacity: 0.6;
+}
+
+.coupon-app .coupon-card .left {
+    width: 80rem;  /* 改小 */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 15rem 10rem;  /* 改小 */
+    color: #ff6633;
+    position: relative;
+}
+
+.coupon-app .coupon-card .left::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 20%;
+    height: 60%;
+    width: 1rem;
+    background: dashed #eee;
+}
+
+.coupon-app .coupon-card.disabled .left {
+    color: #999;
+}
+
+.coupon-app .coupon-card .left .amount {
+    font-size: 24rem;  /* 改小 */
+    font-weight: bold;
+}
+
+.coupon-app .coupon-card .left .amount span {
+    font-size: 14rem;  /* 改小 */
+}
+
+.coupon-app .coupon-card .left .condition {
+    font-size: 12rem;  /* 改小 */
+    color: #999;
+    margin-top: 4rem;
+}
+
+.coupon-app .coupon-card .right {
+    flex: 1;
+    padding: 15rem;  /* 改小 */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.coupon-app .coupon-card .right .name {
+    font-size: 16rem;  /* 改小 */
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 5rem;
+}
+
+.coupon-app .coupon-card .right .info {
+    font-size: 12rem;  /* 改小 */
+    color: #999;
+    margin-bottom: 3rem;
+}
+
+.coupon-app .coupon-card .right .btn-wrap {
+    margin-top: 8rem;
+}
+
+.coupon-app .coupon-card .right .btn-receive {
+    display: inline-block;
+    background: linear-gradient(135deg, #ffc107, #ff9800);
+    color: #fff;
+    border: none;
+    border-radius: 15rem;  /* 改小 */
+    padding: 5rem 20rem;  /* 改小 */
+    font-size: 14rem;  /* 改小 */
+    cursor: pointer;
+}
+
+.coupon-app .coupon-card .right .btn-receive.received {
+    background: #ccc;
+}
+
+.coupon-app .coupon-card .right .expire-info {
+    font-size: 12rem;
+    color: #ff6633;
+}
+
+.coupon-app .coupon-card .right .used-label {
+    font-size: 12rem;
+    color: #999;
+}
+
+/* 无数据 */
+.coupon-app .divNoData {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 50rem 0;  /* 改小 */
+    color: #999;
+    font-size: 14rem;  /* 改小 */
+}
+
+/* 入口按钮 */
+.coupon-entry {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8rem 0;  /* 改小 */
+    margin: 5rem 10rem;  /* 改小 */
+    background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+    border-radius: 8rem;  /* 改小 */
+    cursor: pointer;
+}
+
+.coupon-entry span {
+    color: #ff6633;
+    font-size: 14rem;  /* 改小 */
+    font-weight: bold;
+}

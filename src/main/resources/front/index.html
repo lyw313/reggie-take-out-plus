@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>菩提阁</title>
+  <link rel="icon" href="images/favico.ico">
+  <script src="./js/base.js"></script>
+  <link rel="stylesheet" href="../backend/plugins/element-ui/index.css" />
+  <link rel="stylesheet" href="styles/vant.min.css"/>
+  <link rel="stylesheet" href="styles/index.css" />
+  <link rel="stylesheet" href="styles/main.css" />
+  <!-- 评论弹窗样式 -->
+  <style>
+    .comment-popup {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: #f8f8f8;
+    }
+    .comment-popup .popup-header {
+      padding: 16px;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid #eee;
+    }
+    .comment-popup .popup-header img {
+      width: 60px;
+      height: 60px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    .comment-popup .popup-header .dish-meta h4 {
+      margin: 0 0 6px 0;
+      font-size: 16px;
+      color: #333;
+    }
+    .comment-popup .popup-header .rating-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #666;
+    }
+    .comment-popup .popup-header .rating-summary .avg-text {
+      color: #ff4b4b;
+      font-weight: bold;
+    }
+    .comment-popup .comment-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 12px;
+    }
+    .comment-popup .comment-item {
+      background: #fff;
+      margin-top: 10px;
+      padding: 14px;
+      border-radius: 10px;
+    }
+    .comment-popup .comment-item .comment-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .comment-popup .comment-item .username {
+      font-size: 14px;
+      color: #333;
+      font-weight: 500;
+    }
+    .comment-popup .comment-item .time {
+      font-size: 12px;
+      color: #999;
+    }
+    .comment-popup .comment-item .score-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .comment-popup .comment-item .score-row .score-text {
+      font-size: 12px;
+      color: #ff9500;
+    }
+    .comment-popup .comment-item .comment-content {
+      margin: 0;
+      font-size: 14px;
+      color: #555;
+      line-height: 1.6;
+    }
+    .comment-popup .comment-item .comment-images {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .comment-popup .comment-item .comment-images img {
+      width: 80px;
+      height: 80px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+    .comment-popup .empty-tip {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #999;
+    }
+    .comment-popup .empty-tip img {
+      width: 120px;
+      height: 120px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+    .comment-popup .popup-footer {
+      padding: 12px 16px;
+      background: #fff;
+      border-top: 1px solid #eee;
+    }
+    .comment-popup .popup-footer .write-btn {
+      width: 100%;
+      height: 44px;
+      background: #ffc200;
+      color: #333;
+      border: none;
+      border-radius: 22px;
+      font-size: 15px;
+      font-weight: 500;
+    }
+    /* 菜品卡片中的按钮样式 */
+    .divItem .divNum .divComment {
+      display: inline-block;
+      padding: 2px 6px;
+      border: 1px solid #ffc200;
+      color: #ffc200;
+      background: #fff;
+      border-radius: 10px;
+      font-size: 11px;
+      margin-right: 6px;
+      cursor: pointer;
+    }
+    .divItem .divNum .divComment:active {
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+<div id="main" class="app">
+  <div class="divHead">
+    <img src="./images/user.png" @click="toUserPage"/>
+  </div>
+  <div class="divTitle">
+    <div class="divStatic">
+      <img src="./images/logo.png"  class="logo"/>
+      <div class="divDesc">
+        <div class="divName">菩提阁餐厅</div>
+        <div class="divSend">
+          <span><img src="./images/time.png"/> 距离1.5km</span>
+          <span><img src="./images/money.png"/> 配送费6元</span>
+          <span><img src="./images/location.png"/> 预计时长12min</span>
+        </div>
+      </div>
+    </div>
+    <div class="divDesc">
+      简介: 菩提阁中餐厅是菩提阁点餐的独立的品牌，定位"大众 化的美食外送餐饮"，旨为顾客打造专业美食。
+    </div>
+  </div>
+  <div class="divBody">
+    <div class="divType">
+      <ul>
+        <li v-for="(item,index) in categoryList" :key="index" @click="categoryClick(index,item.id,item.type)" :class="{active:activeType === index}">{{item.name}}</li>
+      </ul>
+    </div>
+    <div class="divMenu">
+      <div>
+        <div class="divItem" v-for="(item,index) in dishList" :key="index" @click="dishDetails(item)">
+          <el-image :src="imgPathConvert(item.image)" >
+            <div slot="error" class="image-slot">
+              <img src="./images/noImg.png"/>
+            </div>
+          </el-image>
+          <div>
+            <div class="divName">{{item.name}}</div>
+            <div class="divDesc">{{item.description}}</div>
+            <div class="divDesc">{{'月销' + (item.saleNum ? item.saleNum : 0)  }}</div>
+            <div class="divBottom"><span>￥</span><span>{{item.price/100}}</span></div>
+            <div class="divNum">
+              <!-- 查看评论按钮（新增） -->
+              <div class="divComment" @click.prevent.stop="showComments(item)">查看评论</div>
+              <div class="divSubtract" v-if="item.number > 0">
+                <img src="./images/subtract.png" @click.prevent.stop="subtractCart(item)"/>
+              </div>
+              <div class="divDishNum">{{item.number}}</div>
+              <div class="divTypes" v-if="item.flavors && item.flavors.length > 0 && !item.number " @click.prevent.stop="chooseFlavorClick(item)">选择规格</div>
+              <div class="divAdd" v-else>
+                <img src="./images/add.png" @click.prevent.stop="addCart(item)"/>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="divLayer">
+    <div class="divLayerLeft"></div>
+    <div class="divLayerRight"></div>
+  </div>
+  <div class="divCart" v-if="categoryList.length > 0">
+    <div :class="{imgCartActive: cartData && cartData.length > 0, imgCart:!cartData || cartData.length<1}" @click="openCart"></div>
+    <div :class="{divGoodsNum:1===1, moreGoods:cartData && cartData.length > 99}" v-if="cartData && cartData.length > 0">{{ goodsNum }}</div>
+    <div class="divNum">
+      <span>￥</span>
+      <span>{{goodsPrice}}</span>
+    </div>
+    <div class="divPrice"></div>
+    <div :class="{btnSubmitActive: cartData && cartData.length > 0, btnSubmit:!cartData || cartData.length<1}" @click="toAddOrderPage">去结算</div>
+  </div>
+  <!-- 优惠券入口 -->
+  <div class="coupon-entry" @click="toCouponPage">
+    <span>🎟️</span>
+    <span>优惠券</span>
+  </div>
+
+
+  <!-- ========== 评论弹窗结束 ========== -->
+  <!-- ========== 评论弹窗（新增） ========== -->
+  <van-popup v-model="commentPopup.show" position="bottom" :style="{ height: '65%' }" round>
+    <div class="comment-popup">
+      <div class="popup-header">
+        <img :src="imgPathConvert(commentPopup.dish.image)" />
+        <div class="dish-meta">
+          <h4>{{commentPopup.dish.name}}</h4>
+          <div class="rating-summary">
+            <van-rate v-model="commentPopup.avgScore" readonly size="14" color="#ff9500" void-icon="star" void-color="#eee"/>
+            <span class="avg-text">{{commentPopup.avgScore}}分</span>
+            <span class="count">{{commentPopup.total}}条评论</span>
+          </div>
+        </div>
+      </div>
+      <div class="comment-list" v-if="commentPopup.list.length > 0">
+        <div v-for="item in commentPopup.list" :key="item.id" class="comment-item">
+          <div class="comment-header">
+            <span class="username">{{item.userName || '匿名用户'}}</span>
+            <span class="time">{{formatTime(item.createTime)}}</span>
+          </div>
+          <div class="score-row">
+            <van-rate v-model="item.score" readonly size="12" color="#ff9500" void-icon="star" void-color="#eee"/>
+            <span class="score-text">{{item.score}}分</span>
+          </div>
+          <p class="comment-content">{{item.content}}</p>
+          <div class="comment-images" v-if="item.images">
+            <img v-for="(img, idx) in parseImages(item.images)"
+                 :key="idx"
+                 :src="img"
+                 @click="previewImage(img)"/>
+          </div>
+        </div>
+        <div v-if="commentPopup.hasMore" style="text-align:center;padding:16px;color:#999;font-size:13px;" @click="loadMoreComments">
+          点击加载更多
+        </div>
+        <div v-else-if="commentPopup.list.length >= 10" style="text-align:center;padding:16px;color:#999;font-size:13px;">
+          没有更多评论了
+        </div>
+      </div>
+      <div class="empty-tip" v-else>
+        <img src="./images/noImg.png"/>
+        <span>暂无评论，快来抢沙发吧~</span>
+      </div>
+    </div>
+  </van-popup>
+  <!-- ========== 评论弹窗结束 ========== -->
+
+  <van-dialog v-model="dialogFlavor.show" :show-confirm-button="false" class="dialogFlavor" ref="flavorDialog">
+    <div class="dialogTitle">{{dialogFlavor.name}}</div>
+    <div class="divContent">
+      <div v-for="flavor in dialogFlavor.flavors" :key="flavor.id">
+        <div class="divFlavorTitle">{{flavor.name}}</div>
+        <span v-for="item in JSON.parse(flavor.value)"
+              :key="item"
+              @click="flavorClick(flavor,item)"
+              :class="{spanActive:flavor.dishFlavor === item}"
+        >{{item}}</span>
+      </div>
+    </div>
+    <div class="divBottom">
+      <div><span class="spanMoney">￥</span>{{dialogFlavor.price/100}}</div>
+      <div @click="dialogFlavorAddCart">加入购物车</div>
+    </div>
+    <div class="divFlavorClose" @click="dialogFlavor.show = false">
+      <img src="./images/close.png"/>
+    </div>
+  </van-dialog>
+  <van-popup v-model="cartDialogShow" position="bottom" :style="{ height: '50%' }" class="dialogCart">
+    <div class="divCartTitle">
+      <div class="title">购物车</div>
+      <div class="clear" @click="clearCart">
+        <i class="el-icon-delete"></i> 清空
+      </div>
+    </div>
+    <div class="divCartContent">
+      <div v-for="item in cartData" :key="item.id" class="divCartItem">
+        <el-image :src="imgPathConvert(item.image)" >
+          <div slot="error" class="image-slot">
+            <img src="./images/noImg.png"/>
+          </div>
+        </el-image>
+        <div class="divDesc">
+          <div class="name">{{item.name}}</div>
+          <div class="price">
+            <span class="spanMoney">￥</span>{{item.amount}}</div>
+        </div>
+        <div class="divNum">
+          <div class="divSubtract">
+            <img src="./images/subtract.png" @click="cartNumberSubtract(item)"/>
+          </div>
+          <div class="divDishNum">{{item.number}}</div>
+          <div class="divAdd">
+            <img src="./images/add.png" @click="cartNumAdd(item)"/>
+          </div>
+        </div>
+        <div class="divSplit"></div>
+      </div>
+    </div>
+  </van-popup>
+  <van-dialog v-model="detailsDialog.show"
+              :show-confirm-button="false"
+              class="detailsDialog"
+              ref="detailsDialog"
+              v-if="detailsDialog.show"
+  >
+    <div class="divContainer">
+      <el-image :src="imgPathConvert(detailsDialog.item.image)" >
+        <div slot="error" class="image-slot">
+          <img src="./images/noImg.png"/>
+        </div>
+      </el-image>
+      <div class="title">{{detailsDialog.item.name}}</div>
+      <div class="content">{{detailsDialog.item.description}}</div>
+    </div>
+    <div class="divNum">
+      <div class="left">
+        <span>￥</span><span>{{detailsDialog.item.price/100}}</span>
+      </div>
+      <div class="right">
+        <div class="divSubtract" v-if="detailsDialog.item.number > 0">
+          <img src="./images/subtract.png" @click="subtractCart(detailsDialog.item)"/>
+        </div>
+        <div class="divDishNum">{{detailsDialog.item.number}}</div>
+        <div class="divTypes" v-if="detailsDialog.item.flavors && detailsDialog.item.flavors.length > 0 && !detailsDialog.item.number " @click ="chooseFlavorClick(detailsDialog.item)">选择规格</div>
+        <div class="divAdd" v-else>
+          <img src="./images/add.png" @click="addCart(detailsDialog.item)"/>
+        </div>
+      </div>
+    </div>
+    <div class="detailsDialogClose" @click="detailsDialog.show = false">
+      <img src="./images/close.png"/>
+    </div>
+  </van-dialog>
+  <van-dialog v-model="setMealDialog.show"
+              :show-confirm-button="false"
+              class="setMealDetailsDialog"
+              ref="setMealDetailsDialogd"
+              v-if="setMealDialog.show"
+  >
+    <div class="divContainer">
+      <div class="title">{{setMealDialog.item.name}}</div>
+      <div class="item" v-for="(item,index) in setMealDialog.item.list" :key="index">
+        <el-image :src="imgPathConvert(item.image)">
+          <div slot="error" class="image-slot">
+            <img src="./images/noImg.png"/>
+          </div>
+        </el-image>
+        <div class="divSubTitle">{{item.name + '(' + item.copies + '份)' }}
+          <div class="divPrice">
+            <span>￥</span><span>{{item.price/100}}</span>
+          </div>
+        </div>
+        <div class="content">{{item.description}}</div>
+      </div>
+    </div>
+    <div class="divNum">
+      <!-- 未加购物车、无规格：显示"查看评论" + "加号" -->
+      <div class="divComment"
+           v-if="!item.number && !(item.flavors && item.flavors.length > 0)"
+           @click.prevent.stop="showComments(item)">查看评论</div>
+
+      <!-- 未加购物车、有规格：显示"选择规格" -->
+      <div class="divTypes"
+           v-if="item.flavors && item.flavors.length > 0 && !item.number"
+           @click.prevent.stop="chooseFlavorClick(item)">选择规格</div>
+
+      <!-- 已加购物车：显示数量控制 -->
+      <template v-if="item.number > 0">
+        <div class="divSubtract">
+          <img src="./images/subtract.png" @click.prevent.stop="subtractCart(item)"/>
+        </div>
+        <div class="divDishNum">{{item.number}}</div>
+        <div class="divAdd">
+          <img src="./images/add.png" @click.prevent.stop="addCart(item)"/>
+        </div>
+      </template>
+
+      <!-- 未加购物车、无规格：显示加号（和查看评论同时出现） -->
+      <div class="divAdd" v-if="!item.number && !(item.flavors && item.flavors.length > 0)">
+        <img src="./images/add.png" @click.prevent.stop="addCart(item)"/>
+      </div>
+    </div>
+      </template>
+
+      <!-- 未加购物车、无规格：显示加号（和查看评论同时出现） -->
+      <div class="divAdd" v-if="!item.number && !(item.flavors && item.flavors.length > 0)">
+        <img src="./images/add.png" @click.prevent.stop="addCart(item)"/>
+      </div>
+    </div>
+  </van-dialog>
+</div>
+<script src="../backend/plugins/vue/vue.js"></script>
+<script src="../backend/plugins/element-ui/index.js"></script>
+<script src="./js/vant.min.js"></script>
+<script src="../backend/plugins/axios/axios.min.js"></script>
+<script src="./js/request.js"></script>
+<script src="./js/common.js"></script>
+<script src="./api/main.js"></script>
+</body>
+<script>
+  new Vue({
+    el:'#main',
+    data(){
+      return {
+        activeType:0,
+        categoryList:[],
+        categoryId:undefined,
+        dishList:[],
+        cartData:[],
+        dialogFlavor:{
+          name:'',
+          flavors:[],
+          dishId:undefined,
+          price:undefined,
+          show:false,
+          image:''
+        },
+        cartDialogShow:false,
+        detailsDialog:{
+          show:false,
+          item:{image:''}
+        },
+        setMealDialog:{
+          show:false,
+          item:{}
+        },
+        // ========== 评论弹窗数据（新增） ==========
+        commentPopup:{
+          show:false,
+          dish:{},
+          list:[],
+          page:1,
+          pageSize:10,
+          total:0,
+          avgScore:5,
+          hasMore:false
+        }
+      }
+    },
+    computed:{
+      goodsNum(){
+        let num = 0
+        this.cartData.forEach(item=>{
+          num += item.number
+        })
+        if(num <99){
+          return num
+        }else{
+          return '99+'
+        }
+      },
+      goodsPrice(){
+        let priceCents = 0
+        this.cartData.forEach(item=>{
+          const amountCents = Math.round(Number(item.amount) * 100)
+          priceCents += amountCents * (item.number || 0)
+        })
+        return (priceCents / 100).toFixed(2)
+      }
+    },
+    created(){
+    },
+    watch:{
+      'dialogFlavor.show'(flag){
+        if(flag){
+          document.querySelector('.divCart').style.zIndex = 1
+        }else{
+          document.querySelector('.divCart').style.zIndex = 3000
+        }
+      },
+    },
+    mounted(){
+      this.initData()
+    },
+    methods:{
+      initData(){
+        loginStatusApi().then(statusRes=>{
+          Promise.all([categoryListApi(),cartListApi({})]).then(res=>{
+            if(res[0].code === 1){
+              this.categoryList = res[0].data
+              if(Array.isArray(res[0].data) && res[0].data.length > 0){
+                this.categoryId = res[0].data[0].id
+                if(res[0].data[0].type === 1){
+                  this.getDishList()
+                }else{
+                  this.getSetmealData()
+                }
+              }
+            }else{
+              this.$notify({ type:'warning', message:res[0].msg});
+            }
+            if(res[1] && res[1].code === 1){
+              this.cartData = res[1].data
+            }else if(res[1]){
+              this.$notify({ type:'warning', message:res[1].msg});
+            }
+          }).catch(err=>{
+            console.warn('初始化数据加载中断',err)
+          })
+        }).catch(err=>{
+          console.warn('用户未登录或检查状态失败',err)
+        })
+      },
+      categoryClick(index,id,type){
+        this.activeType = index
+        this.categoryId = id
+        if(type === 1){
+          this.getDishList()
+        }else{
+          this.getSetmealData()
+        }
+      },
+      async getDishList(){
+        if(!this.categoryId){
+          return
+        }
+        const res = await dishListApi({categoryId:this.categoryId,status:1})
+        if(res.code === 1){
+          let dishList = res.data
+          const cartData  = this.cartData
+          if(dishList.length > 0 && cartData.length > 0){
+            dishList.forEach(dish=>{
+              cartData.forEach(cart=>{
+                if(dish.id === cart.dishId){
+                  dish.number = cart.number
+                }
+              })
+            })
+          }
+          this.dishList = dishList
+        }else{
+          this.$notify({ type:'warning', message:res.msg});
+        }
+      },
+      async getSetmealData(){
+        if(!this.categoryId){
+          return
+        }
+        const res = await setmealListApi({categoryId:this.categoryId,status:1})
+        if(res.code === 1){
+          let dishList = res.data
+          const cartData  = this.cartData
+          if(dishList.length > 0 && cartData.length > 0){
+            dishList.forEach(dish=>{
+              cartData.forEach(cart=>{
+                if(dish.id === cart.setmealId){
+                  dish.number = cart.number
+                }
+              })
+            })
+          }
+          this.dishList = dishList
+        }else{
+          this.$notify({ type:'warning', message:res.msg});
+        }
+      },
+      async getCartData(){
+        const res = await cartListApi({})
+        if(res.code === 1){
+          this.cartData = res.data
+        }else{
+          this.$notify({ type:'warning', message:res.msg});
+        }
+      },
+      async addCart(item){
+        let params = {
+          amount:item.price/100,
+          dishFlavor:item.dishFlavor,
+          dishId:undefined,
+          setmealId:undefined,
+          name:item.name,
+          image:item.image
+        }
+        if(Array.isArray(item.flavors)){
+          params.dishId = item.id
+        }else{
+          params.setmealId = item.id
+        }
+        const res = await addCartApi(params)
+        if(res.code === 1){
+          this.dishList.forEach(dish=>{
+            if(dish.id === item.id){
+              dish.number = res.data.number
+            }
+          })
+          if(this.setMealDialog.show){
+            item.number = res.data.number
+          }
+          this.getCartData()
+        }else{
+          this.$notify({ type:'warning', message:res.msg});
+        }
+      },
+      async subtractCart(item){
+        let params = {
+          dishId:item.id,
+        }
+        if(!Array.isArray(item.flavors)){
+          params = {
+            setmealId:item.id,
+          }
+        }
+        const res = await updateCartApi(params)
+        if(res.code === 1){
+          this.dishList.forEach(dish=>{
+            if(dish.id === item.id){
+              dish.number = (res.data.number === 0 ? undefined : res.data.number)
+            }
+          })
+          if(this.setMealDialog.show){
+            item.number = (res.data.number === 0 ? undefined : res.data.number)
+          }
+          this.getCartData()
+        }else{
+          this.$notify({ type:'warning', message:res.msg});
+        }
+      },
+      openCart(){
+        if(this.cartData.length > 0){
+          this.cartDialogShow = true
+        }
+      },
+      async cartNumAdd(item){
+        let params = {
+          amount:item.amount,
+          dishFlavor:item.dishFlavor,
+          dishId:item.dishId,
+          setmealId:item.setmealId,
+          name:item.name,
+          image:item.image
+        }
+        const res = await addCartApi(params)
+        if(res.code === 1){
+          this.dishList.forEach(dish=>{
+            if(dish.id === (item.dishId || item.setmealId)){
+              dish.number = res.data.number
+            }
+          })
+          console.log(this.dishList)
+          this.getCartData()
+        }else{
+          this.$notify({ type:'warning', message:res.msg});
+        }
+      },
+      async cartNumberSubtract(item){
+        let params = {
+          dishId:item.dishId,
+          setmealId:item.setmealId,
+        }
+        const res = await updateCartApi(params)
+        if(res.code === 1){
+          this.dishList.forEach(dish=>{
+            if(dish.id === (item.dishId || item.setmealId)){
+              dish.number = (res.data.number === 0 ? undefined : res.data.number)
+            }
+          })
+          this.getCartData()
+        }else{
+          this.$notify({ type:'warning', message:res.msg});
+        }
+      },
+      changeDishList(item){
+        for(let ele of this.dishList){
+          if(ele.id === (item.setmealId || item.dishId)){
+            ele.number = item.number
+          }
+        }
+      },
+      async clearCart(){
+        const res = await clearCartApi()
+        if(res.code === 1){
+          for(let ele of this.dishList){
+            ele.number = undefined
+          }
+          this.cartData = []
+          this.cartDialogShow = false
+        }else{
+          this.$notify({ type:'warning', message:res.msg});
+        }
+      },
+      chooseFlavorClick(item){
+        this.dialogFlavor = {
+          name:'',
+          flavors:[],
+          dishId:undefined,
+          price:undefined,
+          show:false
+        }
+        this.dialogFlavor={
+          name:item.name,
+          flavors:item.flavors,
+          dishId:item.id,
+          price:item.price,
+          show:true,
+          image:item.image
+        }
+      },
+      flavorClick(flavor,item){
+        flavor.dishFlavor = item
+        this.dialogFlavor.show = false
+        this.dialogFlavor.show = true
+      },
+      dialogFlavorAddCart(){
+        const dialogFlavor = this.dialogFlavor
+        let flag = true
+        let dishFlavor = []
+        dialogFlavor.flavors.forEach(item=>{
+          if(item.dishFlavor){
+            dishFlavor.push(item.dishFlavor)
+          }else{
+            flag = false
+            Notify({ type: 'warning', message: '请选择'+ item.name });
+          }
+        })
+        if(flag){
+          this.addCart({
+            price:dialogFlavor.price,
+            dishFlavor:dishFlavor.join(","),
+            id:dialogFlavor.dishId,
+            flavors:[],
+            image:dialogFlavor.image,
+            name:dialogFlavor.name
+          })
+          this.dialogFlavor.show = false
+        }
+      },
+      imgPathConvert(path){
+        return imgPath(path)
+      },
+      toAddOrderPage(){
+        if(this.cartData.length > 0){
+          window.requestAnimationFrame(()=>{
+            window.location.href ='/front/page/add-order.html'
+          })
+        }
+      },
+      toUserPage(){
+        window.requestAnimationFrame(()=>{
+          window.location.href= '/front/page/user.html'
+        })
+      },
+      toCouponPage(){
+        window.requestAnimationFrame(()=>{
+          window.location.href= '/front/page/coupon.html'
+        })
+      },
+      async dishDetails(item){
+        this.detailsDialog.item = {}
+        this.setMealDialog.item = {}
+        if(Array.isArray(item.flavors)){
+          this.detailsDialog.item = item
+          this.detailsDialog.show = true
+        }else{
+          const res = await setMealDishDetailsApi(item.id)
+          if(res.code === 1){
+            this.setMealDialog.item = {...item,list:res.data}
+            this.setMealDialog.show = true
+          }else{
+            this.$notify({ type:'warning', message:res.msg});
+          }
+        }
+      },
+      // ========== 评论相关方法（新增） ==========
+      // 显示评论弹窗
+      showComments(item){
+        this.commentPopup.dish = item
+        this.commentPopup.page = 1
+        this.commentPopup.list = []
+        this.commentPopup.hasMore = false
+        this.commentPopup.show = true
+        this.loadComments()
+      },
+      // 加载评论列表
+      async loadComments(){
+        const dishId = this.commentPopup.dish.id
+        const page = this.commentPopup.page
+        const pageSize = this.commentPopup.pageSize
+        try {
+          const res = await axios.get(`/user/comment/dish/${dishId}?page=${page}&pageSize=${pageSize}`)
+          if(res.data.code === 1){
+            const pageData = res.data.data
+            // 后端返回的是 Page<OrderComment>，records 是列表
+            const records = pageData.records || []
+            if(page === 1){
+              this.commentPopup.list = records
+            }else{
+              this.commentPopup.list = this.commentPopup.list.concat(records)
+            }
+            this.commentPopup.total = pageData.total || 0
+            this.commentPopup.hasMore = records.length === pageSize
+            // 计算平均分
+            this.calcAvgScore()
+          }else{
+            this.$notify({ type:'warning', message:res.data.msg || '加载评论失败'});
+          }
+        }catch(err){
+          console.error('加载评论失败', err)
+          this.$notify({ type:'warning', message:'加载评论失败'});
+        }
+      },
+      // 加载更多评论
+      loadMoreComments(){
+        if(this.commentPopup.hasMore){
+          this.commentPopup.page++
+          this.loadComments()
+        }
+      },
+      // 计算平均分
+      calcAvgScore(){
+        const list = this.commentPopup.list
+        if(list.length === 0){
+          this.commentPopup.avgScore = 5
+          return
+        }
+        let totalScore = 0
+        list.forEach(item => {
+          totalScore += (item.score || 5)
+        })
+        this.commentPopup.avgScore = parseFloat((totalScore / list.length).toFixed(1))
+      },
+      // 解析评论图片
+      parseImages(imagesStr){
+        if(!imagesStr) return [];
+        return imagesStr.split(',').filter(s => s.trim() !== '').map(img => {
+          const trimmed = img.trim();
+          // 已经是完整 URL
+          if(trimmed.startsWith('http') || trimmed.startsWith('//')) {
+            return trimmed;
+          }
+          // 已经是 /common/download 路径
+          if(trimmed.startsWith('/')) {
+            return trimmed;
+          }
+          // 只有文件名，拼接完整路径
+          return window.location.origin + '/common/download?name=' + encodeURIComponent(trimmed);
+        });
+      },
+      // 格式化时间
+      formatTime(timeStr){
+        if(!timeStr) return ''
+        const date = new Date(timeStr)
+        const now = new Date()
+        const diff = now - date
+        // 小于1小时显示"xx分钟前"
+        if(diff < 3600000){
+          const mins = Math.floor(diff / 60000)
+          return mins < 1 ? '刚刚' : mins + '分钟前'
+        }
+        // 小于24小时显示"xx小时前"
+        if(diff < 86400000){
+          return Math.floor(diff / 3600000) + '小时前'
+        }
+        // 否则显示日期
+        const y = date.getFullYear()
+        const m = (date.getMonth()+1).toString().padStart(2,'0')
+        const d = date.getDate().toString().padStart(2,'0')
+        return `${y}-${m}-${d}`
+      },
+      // 预览图片
+      previewImage(url){
+        vant.ImagePreview([url])
+      },
+    }
+  })
+</script>
+</html>

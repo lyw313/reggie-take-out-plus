@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评论管理</title>
+    <link rel="stylesheet" href="../../plugins/element-ui/index.css" />
+    <link rel="stylesheet" href="../../styles/common.css" />
+    <link rel="stylesheet" href="../../styles/page.css" />
+    <style>
+        .search-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .search-form .el-form-item {
+            margin-bottom: 0;
+        }
+        .comment-images {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .comment-images img {
+            width: 60px;
+            height: 60px;
+            border-radius: 4px;
+            object-fit: cover;
+            cursor: pointer;
+        }
+        .score-tag {
+            color: #ff9500;
+            font-weight: bold;
+        }
+        .content-text {
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+    </style>
+</head>
+<body>
+<div id="app" class="app">
+    <div class="tableBar">
+        <el-form :inline="true" :model="searchForm" class="search-form">
+            <el-form-item label="评分">
+                <el-select v-model="searchForm.score" placeholder="全部评分" clearable>
+                    <el-option label="1分" :value="1"></el-option>
+                    <el-option label="2分" :value="2"></el-option>
+                    <el-option label="3分" :value="3"></el-option>
+                    <el-option label="4分" :value="4"></el-option>
+                    <el-option label="5分" :value="5"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="时间范围">
+                <el-date-picker
+                        v-model="searchForm.dateRange"
+                        type="datetimerange"
+                        range-separator="至"
+                        start-placeholder="开始时间"
+                        end-placeholder="结束时间"
+                        value-format="yyyy-MM-dd HH:mm:ss">
+                </el-date-picker>
+            </el-form-item>
+            <el-form-item>
+                <el-button type="primary" @click="handleSearch">查询</el-button>
+                <el-button @click="handleReset">重置</el-button>
+            </el-form-item>
+        </el-form>
+    </div>
+
+    <el-table :data="tableData" stripe v-loading="loading">
+        <el-table-column type="index" label="序号" width="60"></el-table-column>
+        <el-table-column label="用户信息" width="120">
+            <template slot-scope="scope">
+                <div>用户ID: {{scope.row.userId}}</div>
+                <div>{{scope.row.userName || '匿名用户'}}</div>
+            </template>
+        </el-table-column>
+        <el-table-column label="评分" width="120">
+            <template slot-scope="scope">
+                <div style="display:flex;flex-direction:column;align-items:center;">
+            <span class="score-tag" style="color:#ff9500;font-weight:bold;font-size:14px;">
+                {{scope.row.score}}分
+            </span>
+                    <!-- 关键：用 Number() 强制转换 -->
+                    <el-rate
+                            :value="Number(scope.row.score)"
+                            disabled
+                            :colors="['#ffc200', '#ffc200', '#ffc200']"
+                            void-color="#eee"
+                            :max="5">
+                    </el-rate>
+                </div>
+            </template>
+        </el-table-column>
+        <el-table-column label="评价内容" min-width="200">
+            <template slot-scope="scope">
+                <div class="content-text" :title="scope.row.content">{{scope.row.content}}</div>
+            </template>
+        </el-table-column>
+        <el-table-column label="图片" width="200">
+            <template slot-scope="scope">
+                <div class="comment-images" v-if="scope.row.images">
+                    <img v-for="(img, idx) in parseImages(scope.row.images)"
+                         :key="idx"
+                         :src="img"
+                         @click="previewImage(img)"/>
+                </div>
+                <span v-else>无图片</span>
+            </template>
+        </el-table-column>
+        <el-table-column label="评价时间" width="160">
+            <template slot-scope="scope">
+                {{formatTime(scope.row.createTime)}}
+            </template>
+        </el-table-column>
+        <el-table-column label="状态" width="80">
+            <template slot-scope="scope">
+                <el-tag :type="scope.row.status === 1 ? 'success' : 'danger'">
+                    {{scope.row.status === 1 ? '显示' : '隐藏'}}
+                </el-tag>
+            </template>
+        </el-table-column>
+        <el-table-column label="操作" width="120" fixed="right">
+            <template slot-scope="scope">
+                <el-button type="text" size="small" @click="handleView(scope.row)">查看</el-button>
+                <el-button type="text" size="small" style="color: #ff4d4f" @click="handleDelete(scope.row)">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <el-pagination
+            class="pageList"
+            :page-sizes="[10, 20, 30, 40]"
+            :page-size="pageSize"
+            layout="total, sizes, prev, pager, next, jumper"
+            :total="counts"
+            @size-change="handleSizeChange"
+            @current-change="handleCurrentChange"
+    ></el-pagination>
+
+    <!-- 查看详情弹窗 -->
+    <el-dialog title="评价详情" :visible.sync="dialogVisible" width="600px">
+        <div v-if="currentRow">
+            <p><strong>用户：</strong>{{currentRow.userName || '匿名用户'}} (ID: {{currentRow.userId}})</p>
+            <p><strong>评分：</strong><el-rate v-model="currentRow.score" disabled show-score></el-rate></p>
+            <p><strong>内容：</strong>{{currentRow.content}}</p>
+            <p><strong>图片：</strong></p>
+            <div class="comment-images" v-if="currentRow.images">
+                <img v-for="(img, idx) in parseImages(currentRow.images)"
+                     :key="idx"
+                     :src="img"
+                     @click="previewImage(img)"/>
+            </div>
+            <p v-else>无图片</p>
+            <p><strong>时间：</strong>{{formatTime(currentRow.createTime)}}</p>
+            <p><strong>关联菜品：</strong></p>
+            <el-table :data="currentRow.dishCommentList" size="small" v-if="currentRow.dishCommentList">
+                <el-table-column prop="dishId" label="菜品ID"></el-table-column>
+                <el-table-column prop="dishScore" label="评分"></el-table-column>
+                <el-table-column prop="dishContent" label="评价内容"></el-table-column>
+            </el-table>
+        </div>
+    </el-dialog>
+</div>
+
+<script src="../../plugins/vue/vue.js"></script>
+<script src="../../plugins/element-ui/index.js"></script>
+<script src="../../plugins/axios/axios.min.js"></script>
+<script src="../../js/request.js"></script>
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                loading: false,
+                tableData: [],
+                counts: 0,
+                page: 1,
+                pageSize: 10,
+                searchForm: {
+                    score: null,
+                    dateRange: []
+                },
+                dialogVisible: false,
+                currentRow: null
+            }
+        },
+        created() {
+            this.init();
+        },
+        methods: {
+            async init() {
+                this.loading = true;
+                const params = {
+                    page: this.page,
+                    pageSize: this.pageSize
+                };
+                if (this.searchForm.score) {
+                    params.score = this.searchForm.score;
+                }
+                if (this.searchForm.dateRange && this.searchForm.dateRange.length === 2) {
+                    params.beginDate = this.searchForm.dateRange[0];
+                    params.endDate = this.searchForm.dateRange[1];
+                }
+
+                try {
+                    const res = await $axios({
+                        url: '/admin/comment/page',
+                        method: 'get',
+                        params: params
+                    });
+                    if (res.code === 1) {
+                        this.tableData = res.data.records;
+                        this.counts = res.data.total;
+                    } else {
+                        this.$message.error(res.msg || '查询失败');
+                    }
+                } catch (e) {
+                    this.$message.error('网络错误');
+                } finally {
+                    this.loading = false;
+                }
+            },
+            handleSearch() {
+                this.page = 1;
+                this.init();
+            },
+            handleReset() {
+                this.searchForm = {
+                    score: null,
+                    dateRange: []
+                };
+                this.page = 1;
+                this.init();
+            },
+            handleSizeChange(val) {
+                this.pageSize = val;
+                this.init();
+            },
+            handleCurrentChange(val) {
+                this.page = val;
+                this.init();
+            },
+            handleView(row) {
+                this.currentRow = row;
+                this.dialogVisible = true;
+            },
+            async handleDelete(row) {
+                this.$confirm('确认删除该评价？', '提示', {
+                    confirmButtonText: '确定',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                }).then(async () => {
+                    try {
+                        const res = await $axios({
+                            url: `/admin/comment/${row.id}`,
+                            method: 'delete'
+                        });
+                        if (res.code === 1) {
+                            this.$message.success('删除成功');
+                            this.init();
+                        } else {
+                            this.$message.error(res.msg || '删除失败');
+                        }
+                    } catch (e) {
+                        this.$message.error('删除失败');
+                    }
+                }).catch(() => {});
+            },
+            parseImages(imagesStr) {
+                if (!imagesStr) return [];
+                return imagesStr.split(',').filter(s => s.trim()).map(img => {
+                    const trimmed = img.trim();
+                    if (trimmed.startsWith('http')) return trimmed;
+                    return window.location.origin + trimmed;
+                });
+            },
+            previewImage(url) {
+                // 使用 Element UI 的图片预览或新窗口打开
+                window.open(url, '_blank');
+            },
+            formatTime(timeStr) {
+                if (!timeStr) return '';
+                const date = new Date(timeStr);
+                const y = date.getFullYear();
+                const m = (date.getMonth() + 1).toString().padStart(2, '0');
+                const d = date.getDate().toString().padStart(2, '0');
+                const h = date.getHours().toString().padStart(2, '0');
+                const min = date.getMinutes().toString().padStart(2, '0');
+                return `${y}-${m}-${d} ${h}:${min}`;
+            }
+        }
+    });
+</script>
+</body>
+</html>

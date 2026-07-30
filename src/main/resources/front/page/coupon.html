@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>优惠券中心</title>
+    <link rel="icon" href="./../images/favico.ico">
+    <script src="./../js/base.js"></script>
+    <link rel="stylesheet" href="../../backend/plugins/element-ui/index.css" />
+    <link rel="stylesheet" href="../styles/index.css" />
+    <link rel="stylesheet" href="../styles/vant.min.css"/>
+    <link rel="stylesheet" href="./../styles/coupon.css" />
+</head>
+<body>
+    <div id="coupon" class="app coupon-app">
+        <div class="divHead">
+            <div class="divTitle">
+                <i class="el-icon-arrow-left" @click="goBack"></i>优惠券中心
+            </div>
+        </div>
+        <!-- Tab切换 -->
+        <div class="tabs">
+            <div class="tab" :class="{active: currentTab === 'available'}" @click="switchTab('available')">可领取</div>
+            <div class="tab" :class="{active: currentTab === 'unused'}" @click="switchTab('unused')">未使用</div>
+            <div class="tab" :class="{active: currentTab === 'used'}" @click="switchTab('used')">已使用</div>
+            <div class="tab" :class="{active: currentTab === 'expired'}" @click="switchTab('expired')">已过期</div>
+        </div>
+
+        <!-- 可领取的优惠券 -->
+        <div class="coupon-list" v-if="currentTab === 'available'">
+            <div v-for="(item, index) in availableList" :key="index" class="coupon-card">
+                <div class="left">
+                    <div class="amount" v-if="item.couponType === 1">
+                        <span>￥</span>{{item.reduceMoney}}
+                    </div>
+                    <div class="amount" v-else>
+                        {{item.discount * 10}}<span>折</span>
+                    </div>
+                    <div class="condition" v-if="item.couponType === 1">满{{item.fullMoney}}可用</div>
+                    <div class="condition" v-else>无门槛</div>
+                </div>
+                <div class="right">
+                    <div class="name">{{item.name}}</div>
+                    <div class="info">有效期{{item.validDay}}天 | 剩余{{item.stock}}张</div>
+                    <div class="btn-wrap">
+                        <div class="btn-receive" @click="handleReceive(item.id)">立即领取</div>
+                    </div>
+                </div>
+            </div>
+            <div class="divNoData" v-if="availableList.length === 0">
+                暂无可领取的优惠券
+            </div>
+        </div>
+
+        <!-- 未使用的优惠券 -->
+        <div class="coupon-list" v-if="currentTab === 'unused'">
+            <div v-for="(item, index) in unusedList" :key="index" class="coupon-card">
+                <div class="left">
+                    <div class="amount" v-if="item.coupon && item.coupon.couponType === 1">
+                        <span>￥</span>{{item.coupon.reduceMoney}}
+                    </div>
+                    <div class="amount" v-else-if="item.coupon">
+                        {{item.coupon.discount * 10}}<span>折</span>
+                    </div>
+                    <div class="condition" v-if="item.coupon && item.coupon.couponType === 1">满{{item.coupon.fullMoney}}可用</div>
+                </div>
+                <div class="right">
+                    <div class="name">{{item.coupon ? item.coupon.name : '优惠券'}}</div>
+                    <div class="info">有效期至 {{formatDate(item.expireTime)}}</div>
+                    <div class="expire-info" v-if="isExpiringSoon(item.expireTime)">即将过期</div>
+                </div>
+            </div>
+            <div class="divNoData" v-if="unusedList.length === 0">
+                暂无未使用的优惠券
+            </div>
+        </div>
+
+        <!-- 已使用的优惠券 -->
+        <div class="coupon-list" v-if="currentTab === 'used'">
+            <div v-for="(item, index) in usedList" :key="index" class="coupon-card disabled">
+                <div class="left">
+                    <div class="amount" v-if="item.coupon && item.coupon.couponType === 1">
+                        <span>￥</span>{{item.coupon.reduceMoney}}
+                    </div>
+                    <div class="amount" v-else-if="item.coupon">
+                        {{item.coupon.discount * 10}}<span>折</span>
+                    </div>
+                    <div class="condition" v-if="item.coupon && item.coupon.couponType === 1">满{{item.coupon.fullMoney}}可用</div>
+                </div>
+                <div class="right">
+                    <div class="name">{{item.coupon ? item.coupon.name : '优惠券'}}</div>
+                    <div class="info">使用时间 {{formatDate(item.useTime)}}</div>
+                    <div class="used-label">已使用</div>
+                </div>
+            </div>
+            <div class="divNoData" v-if="usedList.length === 0">
+                暂无已使用的优惠券
+            </div>
+        </div>
+
+        <!-- 已过期的优惠券 -->
+        <div class="coupon-list" v-if="currentTab === 'expired'">
+            <div v-for="(item, index) in expiredList" :key="index" class="coupon-card disabled">
+                <div class="left">
+                    <div class="amount" v-if="item.coupon && item.coupon.couponType === 1">
+                        <span>￥</span>{{item.coupon.reduceMoney}}
+                    </div>
+                    <div class="amount" v-else-if="item.coupon">
+                        {{item.coupon.discount * 10}}<span>折</span>
+                    </div>
+                    <div class="condition" v-if="item.coupon && item.coupon.couponType === 1">满{{item.coupon.fullMoney}}可用</div>
+                </div>
+                <div class="right">
+                    <div class="name">{{item.coupon ? item.coupon.name : '优惠券'}}</div>
+                    <div class="info">有效期至 {{formatDate(item.expireTime)}}</div>
+                    <div class="used-label">已过期</div>
+                </div>
+            </div>
+            <div class="divNoData" v-if="expiredList.length === 0">
+                暂无已过期的优惠券
+            </div>
+        </div>
+    </div>
+
+    <script src="../../backend/plugins/vue/vue.js"></script>
+    <script src="../../backend/plugins/element-ui/index.js"></script>
+    <script src="./../js/vant.min.js"></script>
+    <script src="../../backend/plugins/axios/axios.min.js"></script>
+    <script src="./../js/request.js"></script>
+    <script src="./../api/coupon.js"></script>
+    <script>
+    new Vue({
+        el: '#coupon',
+        data() {
+            return {
+                currentTab: 'available',
+                availableList: [],
+                unusedList: [],
+                usedList: [],
+                expiredList: [],
+                // 缓存优惠券详情Map（couponId -> coupon）
+                couponDetailMap: {}
+            }
+        },
+        created() {
+            this.checkLoginStatus()
+        },
+        methods: {
+            goBack() {
+                history.go(-1)
+            },
+            async checkLoginStatus() {
+                try {
+                    const res = await $axios({ url: '/user/status', method: 'get' })
+                    if (res && res.code === 1) {
+                        this.loadAvailable()
+                        this.loadMyCoupons()
+                    }
+                } catch (err) {
+                    console.warn('用户未登录', err)
+                }
+            },
+            switchTab(tab) {
+                this.currentTab = tab
+            },
+            // 加载可领取的优惠券
+            async loadAvailable() {
+                const res = await getAvailableCoupons()
+                if (res.code === 1) {
+                    this.availableList = res.data || []
+                }
+            },
+            // 加载我的优惠券（未使用、已使用、已过期）
+            async loadMyCoupons() {
+                // 同时请求三种状态
+                const [unusedRes, usedRes, expiredRes] = await Promise.all([
+                    getMyCoupons(0),
+                    getMyCoupons(1),
+                    getMyCoupons(2)
+                ])
+
+                if (unusedRes.code === 1) {
+                    this.unusedList = (unusedRes.data || []).map(item => {
+                        item.coupon = this.couponDetailMap[item.couponId] || null
+                        return item
+                    })
+                }
+                if (usedRes.code === 1) {
+                    this.usedList = (usedRes.data || []).map(item => {
+                        item.coupon = this.couponDetailMap[item.couponId] || null
+                        return item
+                    })
+                }
+                if (expiredRes.code === 1) {
+                    this.expiredList = (expiredRes.data || []).map(item => {
+                        item.coupon = this.couponDetailMap[item.couponId] || null
+                        return item
+                    })
+                }
+            },
+            // 领取优惠券
+            async handleReceive(couponId) {
+                const res = await receiveCoupon(couponId)
+                if (res.code === 1) {
+                    this.$notify({ type: 'success', message: '领取成功！' })
+                    this.loadAvailable()
+                    this.loadMyCoupons()
+                } else {
+                    this.$notify({ type: 'warning', message: res.msg || '领取失败' })
+                }
+            },
+            formatDate(dateStr) {
+                if (!dateStr) return ''
+                return dateStr.substring(0, 10)
+            },
+            isExpiringSoon(dateStr) {
+                if (!dateStr) return false
+                const expire = new Date(dateStr)
+                const now = new Date()
+                const diff = (expire - now) / (1000 * 60 * 60 * 24)
+                return diff > 0 && diff <= 3
+            }
+        }
+    })
+    </script>
+</body>
+</html>

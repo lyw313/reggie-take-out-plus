@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>评价订单</title>
+    <link rel="icon" href="./../images/favico.ico">
+    <script src="./../js/base.js"></script>
+    <link rel="stylesheet" href="../../backend/plugins/element-ui/index.css" />
+    <link rel="stylesheet" href="../styles/index.css" />
+    <link rel="stylesheet" href="../styles/vant.min.css"/>
+    <style>
+        .comment-app {
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding-bottom: 30rem;
+        }
+        body, html {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .divHead {
+            background: linear-gradient(135deg, #ffc107, #ff9800);
+            padding: 20rem 15rem 15rem;
+        }
+        .divHead .divTitle {
+            color: #fff;
+            font-size: 18rem;
+            display: flex;
+            align-items: center;
+        }
+        .divHead .divTitle i {
+            font-size: 20rem;
+            margin-right: 8rem;
+            cursor: pointer;
+        }
+
+        .score-section, .content-section, .upload-section {
+            background: #fff;
+            padding: 15rem;
+            margin: 10rem;
+            border-radius: 8rem;
+        }
+        .score-label, .content-section label, .upload-section label {
+            font-size: 14rem;
+            color: #333;
+            margin-bottom: 10rem;
+            display: block;
+        }
+        .score-stars {
+            display: flex;
+            gap: 8rem;
+            font-size: 30rem;
+        }
+        .score-stars span {
+            color: #ddd;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .score-stars span.active {
+            color: #ffc200;
+        }
+        .score-text {
+            font-size: 12rem;
+            color: #ff9800;
+            margin-top: 8rem;
+        }
+        .content-section textarea {
+            width: 100%;
+            border: 1rem solid #eee;
+            border-radius: 6rem;
+            padding: 10rem;
+            font-size: 13rem;
+            resize: none;
+            box-sizing: border-box;
+        }
+
+        /* 上传图片区域 - 本地预览 */
+        .upload-list {
+            display: flex;
+            gap: 10rem;
+            flex-wrap: wrap;
+        }
+        .upload-item {
+            width: 80rem;
+            height: 80rem;
+            border-radius: 6rem;
+            overflow: hidden;
+            position: relative;
+        }
+        .upload-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .upload-item .del {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            background: rgba(0,0,0,0.5);
+            color: #fff;
+            width: 16rem;
+            height: 16rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10rem;
+            cursor: pointer;
+        }
+        .upload-btn {
+            width: 80rem;
+            height: 80rem;
+            border: 1rem dashed #ccc;
+            border-radius: 6rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30rem;
+            color: #999;
+            cursor: pointer;
+            position: relative;
+        }
+        .upload-btn input[type="file"] {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .upload-tip {
+            font-size: 11rem;
+            color: #999;
+            margin-top: 8rem;
+        }
+
+        .submit-btn {
+            margin: 20rem 15rem 40rem;
+            padding: 12rem;
+            background: linear-gradient(135deg, #ffc107, #ff9800);
+            color: #fff;
+            text-align: center;
+            border-radius: 20rem;
+            font-size: 16rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .submit-btn.disabled {
+            background: #ccc;
+        }
+    </style>
+</head>
+<body>
+<div id="app" class="app comment-app">
+    <div class="divHead">
+        <div class="divTitle">
+            <i class="el-icon-arrow-left" @click="goBack"></i>评价订单
+        </div>
+    </div>
+
+    <div class="score-section">
+        <div class="score-label">整体评分</div>
+        <div class="score-stars">
+                <span v-for="n in 5" :key="n"
+                      :class="{active: form.score >= n}"
+                      @click="setScore(n)">★</span>
+        </div>
+        <div class="score-text">{{scoreText}}</div>
+    </div>
+
+    <div class="content-section">
+        <label>评价内容</label>
+        <textarea v-model="form.content"
+                  placeholder="请输入评价内容，分享您的用餐体验..."
+                  rows="3"></textarea>
+    </div>
+
+    <!-- 上传图片 - 本地预览，提交时统一上传 -->
+    <div class="upload-section">
+        <label>上传图片（可选）</label>
+        <div class="upload-list">
+            <div class="upload-item" v-for="(img, i) in previewImages" :key="i">
+                <img :src="img" />
+                <div class="del" @click="removeImage(i)">×</div>
+            </div>
+            <div class="upload-btn" v-if="fileList.length < 3">
+                <span>+</span>
+                <input type="file" accept="image/*" @change="handleFileSelect" />
+            </div>
+        </div>
+        <div class="upload-tip">最多上传3张图片，支持jpg、png格式</div>
+    </div>
+
+    <div class="submit-btn" :class="{disabled: submitting}" @click="submit">
+        {{submitting ? '提交中...' : '提交评价'}}
+    </div>
+</div>
+
+<script src="../../backend/plugins/vue/vue.js"></script>
+<script src="../../backend/plugins/element-ui/index.js"></script>
+<script src="./../js/vant.min.js"></script>
+<script src="../../backend/plugins/axios/axios.min.js"></script>
+<script src="./../js/request.js"></script>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                form: {
+                    orderId: null,
+                    score: 5,
+                    content: '',
+                    images: []
+                },
+                fileList: [],
+                previewImages: [],
+                submitting: false,
+                scoreTexts: ['非常差', '差', '一般', '好', '非常好']
+            }
+        },
+        computed: {
+            scoreText() {
+                return this.scoreTexts[this.form.score - 1] || ''
+            }
+        },
+        created() {
+            const params = new URLSearchParams(window.location.search);
+            this.form.orderId = params.get('orderId');
+
+        },
+        methods: {
+            goBack() {
+                history.go(-1);
+            },
+            setScore(n) {
+                this.form.score = n;
+            },
+
+            // ========== 新增：获取订单菜品列表 ==========
+
+
+
+            handleFileSelect(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                if (!file.type.startsWith('image/')) {
+                    this.$notify({ type: 'warning', message: '请选择图片文件' });
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    this.$notify({ type: 'warning', message: '图片大小不能超过5MB' });
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    this.previewImages.push(e.target.result);
+                    this.fileList.push(file);
+                };
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            },
+
+            removeImage(i) {
+                this.previewImages.splice(i, 1);
+                this.fileList.splice(i, 1);
+                this.form.images.splice(i, 1);
+            },
+
+            async uploadImages() {
+                const uploadedUrls = [];
+                for (let i = 0; i < this.fileList.length; i++) {
+                    const file = this.fileList[i];
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    try {
+                        // 用 $axios 而不是 axios
+                        const res = await $axios({
+                            url: '/common/upload',
+                            method: 'post',
+                            data: formData,
+                            headers: { 'Content-Type': 'multipart/form-data' }
+                        });
+                        // 注意：拦截器返回的是 res.data，所以直接用 res.code
+                        if (res.code === 1) {
+                            const fileName = res.data;
+                            const fullUrl = window.location.origin + '/common/download?name=' + encodeURIComponent(fileName);
+                            uploadedUrls.push(fullUrl);
+                        }
+                    } catch (e) {
+                        console.error('上传失败', e);
+                        this.$notify({ type: 'warning', message: `第${i+1}张图片上传失败` });
+                    }
+                }
+                return uploadedUrls;
+            },
+            async submit() {
+                if (!this.form.content.trim()) {
+                    this.$notify({ type: 'warning', message: '请填写评价内容' });
+                    return;
+                }
+                if (this.submitting) return;
+                this.submitting = true;
+
+                try {
+                    if (this.fileList.length > 0) {
+                        this.form.images = await this.uploadImages();
+                    }
+
+                    const res = await $axios({
+                        url: '/user/comment',
+                        method: 'post',
+                        data: {
+                            orderId: this.form.orderId,
+                            score: this.form.score,
+                            content: this.form.content,
+                            images: (this.form.images || []).join(','),
+                            dishCommentList: []
+                        }
+                    });
+
+                    if (String(res.code) === '1') {
+                        this.$notify({ type: 'success', message: '评价提交成功' });
+                        setTimeout(() => {
+                            window.location.href = '/front/page/order.html';
+                        }, 1500);
+                    } else {
+                        this.$notify({ type: 'warning', message: res.msg || '提交失败' });
+                        this.submitting = false;
+                    }
+                } catch (e) {
+                    console.error('提交出错:', e);
+                    this.$notify({ type: 'warning', message: '提交失败，请检查网络' });
+                    this.submitting = false;
+                }
+            }
+        }
+    });
+</script>
+</body>
+</html>

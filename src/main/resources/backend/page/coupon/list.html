@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>优惠券管理</title>
+  <link rel="stylesheet" href="../../plugins/element-ui/index.css" />
+  <link rel="stylesheet" href="../../styles/common.css" />
+  <link rel="stylesheet" href="../../styles/page.css" />
+</head>
+<body>
+  <div class="dashboard-container" id="coupon-app">
+    <div class="container">
+      <!-- 搜索和操作栏 -->
+      <div class="tableBar">
+        <el-select v-model="statusFilter" placeholder="按状态筛选" clearable style="width: 200px" @change="handleQuery">
+          <el-option label="全部" :value="null"></el-option>
+          <el-option label="启用" :value="1"></el-option>
+          <el-option label="停用" :value="0"></el-option>
+        </el-select>
+        <el-button type="primary" @click="dialogVisible = true; form = defaultForm(); editId = null">
+          + 新增优惠券
+        </el-button>
+      </div>
+
+      <!-- 数据表格 -->
+      <el-table :data="tableData" stripe class="tableBox">
+        <el-table-column prop="name" label="优惠券名称"></el-table-column>
+        <el-table-column label="类型" width="100">
+          <template slot-scope="scope">
+            {{ scope.row.couponType === 1 ? '满减券' : '折扣券' }}
+          </template>
+        </el-table-column>
+        <el-table-column label="优惠规则">
+          <template slot-scope="scope">
+            <span v-if="scope.row.couponType === 1">满{{scope.row.fullMoney}}减{{scope.row.reduceMoney}}</span>
+            <span v-else>{{scope.row.discount * 100}}折</span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="validDay" label="有效期(天)" width="100"></el-table-column>
+        <el-table-column prop="stock" label="库存" width="80"></el-table-column>
+        <el-table-column label="状态" width="80">
+          <template slot-scope="scope">
+            <el-tag :type="scope.row.status === 1 ? 'success' : 'info'" size="small">
+              {{ scope.row.status === 1 ? '启用' : '停用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="200" align="center">
+          <template slot-scope="scope">
+            <el-button type="text" size="small" class="blueBug" @click="editHandle(scope.row.id)">编辑</el-button>
+            <el-button type="text" size="small" :class="scope.row.status === 1 ? 'delBut non' : 'blueBug'" @click="statusHandle(scope.row)">
+              {{ scope.row.status === 1 ? '停用' : '启用' }}
+            </el-button>
+            <el-button type="text" size="small" class="delBut non" @click="deleteHandle(scope.row.id)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <!-- 分页 -->
+      <el-pagination
+        class="pageList"
+        :page-sizes="[10, 20, 50]"
+        :page-size="pageSize"
+        layout="total, sizes, prev, pager, next, jumper"
+        :total="counts"
+        :current-page.sync="page"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+      ></el-pagination>
+
+      <!-- 新增/编辑对话框 -->
+      <el-dialog :title="editId ? '编辑优惠券' : '新增优惠券'" :visible.sync="dialogVisible" width="600px" @close="resetForm">
+        <el-form :model="form" :rules="rules" ref="couponForm" label-width="120px">
+          <el-form-item label="优惠券名称" prop="name">
+            <el-input v-model="form.name" placeholder="如：满50减10通用券"></el-input>
+          </el-form-item>
+          <el-form-item label="优惠券类型" prop="couponType">
+            <el-radio-group v-model="form.couponType">
+              <el-radio :label="1">满减券</el-radio>
+              <el-radio :label="2">折扣券</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          <template v-if="form.couponType === 1">
+            <el-form-item label="满减门槛(元)" prop="fullMoney">
+              <el-input-number v-model="form.fullMoney" :min="0" :precision="2" :step="10"></el-input-number>
+            </el-form-item>
+            <el-form-item label="减免金额(元)" prop="reduceMoney">
+              <el-input-number v-model="form.reduceMoney" :min="0" :precision="2" :step="1"></el-input-number>
+            </el-form-item>
+          </template>
+          <template v-if="form.couponType === 2">
+            <el-form-item label="折扣率" prop="discount">
+              <el-input-number v-model="form.discount" :min="0.1" :max="0.99" :precision="2" :step="0.1"></el-input-number>
+              <span style="margin-left:10px;color:#999">如0.8表示8折</span>
+            </el-form-item>
+          </template>
+          <el-form-item label="有效期(天)" prop="validDay">
+            <el-input-number v-model="form.validDay" :min="1" :step="1"></el-input-number>
+          </el-form-item>
+          <el-form-item label="库存数量" prop="stock">
+            <el-input-number v-model="form.stock" :min="0" :step="100"></el-input-number>
+          </el-form-item>
+          <el-form-item label="状态" prop="status">
+            <el-radio-group v-model="form.status">
+              <el-radio :label="1">启用</el-radio>
+              <el-radio :label="0">停用</el-radio>
+            </el-radio-group>
+          </el-form-item>
+        </el-form>
+        <span slot="footer">
+          <el-button @click="dialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="submitForm">确定</el-button>
+        </span>
+      </el-dialog>
+    </div>
+  </div>
+
+  <script src="../../plugins/vue/vue.js"></script>
+  <script src="../../plugins/element-ui/index.js"></script>
+  <script src="../../plugins/axios/axios.min.js"></script>
+  <script src="../../js/request.js"></script>
+  <script src="../../api/coupon.js"></script>
+  <script>
+    new Vue({
+      el: '#coupon-app',
+      data() {
+        return {
+          tableData: [],
+          counts: 0,
+          page: 1,
+          pageSize: 10,
+          statusFilter: null,
+          dialogVisible: false,
+          editId: null,
+          form: {
+            name: '',
+            couponType: 1,
+            fullMoney: 50,
+            reduceMoney: 10,
+            discount: 0.8,
+            validDay: 7,
+            stock: 1000,
+            status: 1
+          },
+          rules: {
+            name: [{ required: true, message: '请输入优惠券名称', trigger: 'blur' }],
+            couponType: [{ required: true, message: '请选择优惠券类型', trigger: 'change' }],
+            fullMoney: [{ required: true, message: '请输入满减门槛', trigger: 'blur' }],
+            reduceMoney: [{ required: true, message: '请输入减免金额', trigger: 'blur' }],
+            discount: [{ required: true, message: '请输入折扣率', trigger: 'blur' }],
+            validDay: [{ required: true, message: '请输入有效期', trigger: 'blur' }],
+            stock: [{ required: true, message: '请输入库存数量', trigger: 'blur' }]
+          }
+        }
+      },
+      created() {
+        this.init()
+      },
+      methods: {
+        defaultForm() {
+          return { name: '', couponType: 1, fullMoney: 50, reduceMoney: 10, discount: 0.8, validDay: 7, stock: 1000, status: 1 }
+        },
+        async init() {
+          const params = { page: this.page, pageSize: this.pageSize, status: this.statusFilter }
+          await getCouponPageList(params).then(res => {
+            if (String(res.code) === '1') {
+              this.tableData = res.data.records || []
+              this.counts = res.data.total
+            }
+          }).catch(err => {
+            this.$message.error('请求出错了：' + err)
+          })
+        },
+        handleQuery() {
+          this.page = 1
+          this.init()
+        },
+        // 编辑
+        async editHandle(id) {
+          await queryCouponById(id).then(res => {
+            if (String(res.code) === '1') {
+              this.form = res.data
+              this.editId = id
+              this.dialogVisible = true
+            }
+          })
+        },
+        // 提交表单
+        submitForm() {
+          this.$refs.couponForm.validate(async(valid) => {
+            if (!valid) return
+            if (this.editId) {
+              this.form.id = this.editId
+              await editCoupon(this.form).then(res => {
+                if (String(res.code) === '1') {
+                  this.$message.success('编辑成功')
+                  this.dialogVisible = false
+                  this.init()
+                }
+              })
+            } else {
+              await addCoupon(this.form).then(res => {
+                if (String(res.code) === '1') {
+                  this.$message.success('新增成功')
+                  this.dialogVisible = false
+                  this.init()
+                }
+              })
+            }
+          })
+        },
+        // 修改状态
+        statusHandle(row) {
+          const newStatus = row.status === 1 ? 0 : 1
+          this.$confirm(`确认${newStatus === 1 ? '启用' : '停用'}该优惠券?`, '提示', {
+            confirmButtonText: '确定',
+            cancelButtonText: '取消',
+            type: 'warning'
+          }).then(async() => {
+            await updateCouponStatus(row.id, newStatus).then(res => {
+              if (String(res.code) === '1') {
+                this.$message.success('状态修改成功')
+                this.init()
+              }
+            })
+          }).catch(() => {})
+        },
+        // 删除
+        deleteHandle(id) {
+          this.$confirm('确认删除该优惠券?', '提示', {
+            confirmButtonText: '确定',
+            cancelButtonText: '取消',
+            type: 'warning'
+          }).then(async() => {
+            await deleteCoupon(id).then(res => {
+              if (String(res.code) === '1') {
+                this.$message.success('删除成功')
+                this.init()
+              }
+            })
+          }).catch(() => {})
+        },
+        resetForm() {
+          this.form = this.defaultForm()
+          this.editId = null
+          if (this.$refs.couponForm) {
+            this.$refs.couponForm.resetFields()
+          }
+        },
+        handleSizeChange(val) {
+          this.pageSize = val
+          this.init()
+        },
+        handleCurrentChange(val) {
+          this.page = val
+          this.init()
+        }
+      }
+    })
+  </script>
+</body>
+</html>

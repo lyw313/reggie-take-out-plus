@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <!-- Removed maximum-scale and user-scalable to follow best practices -->
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>菩提阁</title>
+        <link rel="icon" href="./../images/favico.ico">
+        <!--不同屏幕尺寸根字体设置-->
+        <script src="./../js/base.js"></script>
+        <!--element-ui的样式-->
+        <link rel="stylesheet" href="../../backend/plugins/element-ui/index.css" />
+        <!--引入vant样式-->
+        <link rel="stylesheet" href="../styles/vant.min.css"/>
+        <!-- 引入样式  -->
+        <link rel="stylesheet" href="../styles/index.css" />
+        <!--本页面内容的样式-->
+        <link rel="stylesheet" href="./../styles/add-order.css" />
+    </head>
+    <body>
+        <div id="add_order" class="app">
+            <div class="divHead">
+                <div class="divTitle">
+                    <i class="el-icon-arrow-left" @click="goBack"></i>菩提阁
+                </div>
+            </div>
+            <div class="divContent">
+                <div class="divAddress">
+                    <div @click="toAddressPage">                    
+                        <div class="address">{{address.detail}}</div>
+                        <div class="name">
+                            <span>{{address.consignee}}{{address.sex === '1' ? '先生':'女士'}}</span>
+                            <span>{{address.phone}}</span>
+                        </div>
+                        <i class="el-icon-arrow-right"></i>
+                    </div>
+                    <div class="divSplit"></div>
+                    <div class="divFinishTime">预计{{finishTime}}送达</div>
+                </div>
+                <div class="order">
+                    <div class="title">订单明细</div>
+                    <div class="divSplit"></div>
+                    <div class="itemList">
+                        <div class="item" v-for="(item,index) in cartData" :key="index">
+                            <el-image :src="imgPathConvert(item.image)">
+                                <div slot="error" class="image-slot">
+                                    <img src="./../images/noImg.png"/>
+                                </div>
+                            </el-image>
+                            <div class="desc">
+                                <div class="name">{{item.name}}</div>
+                                <div class="numPrice">
+                                    <span class="num">x{{item.number}}</span>
+                                    <div class="price">
+                                        <span class="spanMoney">￥</span>{{item.amount}}</div>
+                                    </div>
+                                </div>
+                            </div>
+                    </div>
+                </div>
+                <!-- 优惠券选择 -->
+                <div class="coupon-section">
+                    <div class="coupon-row" @click="showCouponPicker = true">
+                        <span class="coupon-label">优惠券</span>
+                        <span class="coupon-value" v-if="!selectedCoupon" style="color:#999">去选择 &gt;</span>
+                        <span class="coupon-value" v-else style="color:#ff6600">-￥{{discountAmount}} &gt;</span>
+                    </div>
+                </div>
+                <!-- 优惠券弹窗 -->
+                <van-popup v-model="showCouponPicker" position="bottom" round :style="{ maxHeight: '60%' }">
+                    <div class="coupon-popup">
+                        <div class="popup-title">选择优惠券</div>
+                        <div class="coupon-item" :class="{active: !selectedCoupon}" @click="selectCoupon(null)">
+                            <span>不使用优惠券</span>
+                            <i class="el-icon-check" v-if="!selectedCoupon"></i>
+                        </div>
+                        <div v-for="(uc, idx) in unusedCoupons" :key="idx"
+                             class="coupon-item"
+                             :class="{active: selectedCoupon && selectedCoupon.id === uc.id, disabled: isCouponUnusable(uc)}"
+                             @click="!isCouponUnusable(uc) && selectCoupon(uc)">
+                            <div class="coupon-info">
+                                <span class="coupon-name">{{uc.coupon ? uc.coupon.name : '优惠券'}}</span>
+                                <span class="coupon-cond" v-if="uc.coupon && uc.coupon.couponType===1">满{{uc.coupon.fullMoney}}减{{uc.coupon.reduceMoney}}</span>
+                                <span class="coupon-cond" v-else-if="uc.coupon">{{uc.coupon.discount*10}}折</span>
+                            </div>
+                            <i class="el-icon-check" v-if="selectedCoupon && selectedCoupon.id === uc.id"></i>
+                            <span class="coupon-disabled-reason" v-if="isCouponUnusable(uc)">不可用</span>
+                        </div>
+                        <div class="no-coupon" v-if="unusedCoupons.length === 0">暂无可用优惠券</div>
+                    </div>
+                </van-popup>
+                <div class="note">
+                    <div class="title">备注</div>
+                    <van-field
+                        v-model="note"
+                        rows="2"
+                        autosize
+                        type="textarea"
+                        maxlength="50"
+                        placeholder="请输入您需要备注的信息"
+                        show-word-limit
+                    />
+                </div>
+            </div>
+            <div class="divCart">
+                <div :class="{imgCartActive: cartData && cartData.length > 0, imgCart:!cartData || cartData.length<1}"></div>
+                <div :class="{divGoodsNum:1===1, moreGoods:cartData && cartData.length > 99}" v-if="cartData && cartData.length > 0">{{ goodsNum }}</div>
+                <div class="divNum">
+                    <span>￥</span>
+                    <span>{{payPrice}}</span>
+                    <span v-if="discountAmount > 0" style="font-size:12px;color:#999;text-decoration:line-through;margin-left:4px">￥{{goodsPrice}}</span>
+                </div>
+                <div class="divPrice"></div>
+                <div :class="{btnSubmitActive: cartData && cartData.length > 0, btnSubmit:!cartData || cartData.length<1}" @click="goToPaySuccess">去支付</div>
+              </div>
+        </div>
+        <!-- 开发环境版本，包含了有帮助的命令行警告 -->
+        <script src="../../backend/plugins/vue/vue.js"></script>
+        <!-- 引入组件库 -->
+        <script src="../../backend/plugins/element-ui/index.js"></script>
+        <!-- 引入vant样式 -->
+        <script src="./../js/vant.min.js"></script>      
+        <script src="./../api/address.js"></script>
+        <!-- 引入axios -->
+        <script src="../../backend/plugins/axios/axios.min.js"></script>
+        <script src="./../js/request.js"></script>
+        <script src="./../api/coupon.js"></script>
+        <script src="./../js/common.js"></script>
+        <script src="./../api/main.js"></script>
+        <script src="./../api/order.js"></script>
+        <script>
+            new Vue({
+                el:"#add_order",
+                data(){
+                    return {
+                        address:{
+                            phone:'',//手机号
+                            consignee:'',//姓名
+                            detail:'',//详细地址
+                            sex:'1',
+                            id:undefined
+                        },
+                        finishTime:'',//送达时间
+                        cartData:[],
+                        note:'',//备注信息
+                        // 优惠券相关
+                        showCouponPicker: false,
+                        unusedCoupons: [],
+                        selectedCoupon: null,   // 选中的 UserCoupon 对象
+                        discountAmount: '0.00', // 优惠金额
+                        payAmount: '0.00'       // 实付金额
+                    }
+                },
+                computed:{
+                    goodsNum(){
+                        let num = 0
+                        this.cartData.forEach(item=>{
+                            num += item.number 
+                        })
+                        if(num <99){
+                            return num
+                        }else{
+                            return '99+'
+                        }
+                    },
+                    goodsPrice(){
+                        // 使用整数运算（分）避免浮点精度问题
+                        let priceCents = 0
+                        this.cartData.forEach(item=>{
+                            const amountCents = Math.round(Number(item.amount) * 100)
+                            priceCents += amountCents * (item.number || 0)
+                        })
+                        return (priceCents / 100).toFixed(2)
+                    },
+                    payPrice(){
+                        // 实付金额 = 原价 - 优惠
+                        const original = Number(this.goodsPrice)
+                        const discount = Number(this.discountAmount || 0)
+                        const pay = Math.max(0, original - discount)
+                        return pay.toFixed(2)
+                    }
+                },
+                created(){
+                    // 先检查登录状态
+                    this.checkLoginStatus()
+                },
+                mounted(){},
+                methods:{
+                    //检查登录状态
+                    async checkLoginStatus(){
+                        try{
+                            const res = await $axios({ url: '/user/status', method: 'get' })
+                            if(res && res.code === 1){
+                                // 已登录，继续加载页面数据
+                                this.initData()
+                            }
+                        }catch(err){
+                            // 未登录，拦截器会自动跳转到登录页
+                            console.warn('用户未登录', err)
+                        }
+                    },
+                    goBack(){
+                        history.go(-1)
+                    },
+                    initData(){
+                        //获取默认的地址
+                        this.defaultAddress()
+                        //获取购物车的商品
+                        this.getCartData()
+                        //加载可用优惠券
+                        this.loadUnusedCoupons()
+                    },
+                    //获取默认地址
+                    async defaultAddress(){
+                        const res = await  getDefaultAddressApi()
+                        if(res.code === 1){
+                           this.address = res.data
+                           this.getFinishTime()
+                        }else{
+                            window.requestAnimationFrame(()=>{
+                                window.location.href = '/front/page/address-edit.html'
+                            })
+                        }
+                    },
+                    //获取送达时间
+                    getFinishTime(){
+                        let now = new Date()
+                        let hour = now.getHours() +1
+                        let minute = now.getMinutes()
+                        if(hour.toString().length <2){
+                            hour = '0' + hour
+                        }
+                        if(minute.toString().length <2){
+                            minute = '0' + minute
+                        }
+                        this.finishTime = hour + ':' + minute
+                    },
+                    toAddressPage(){
+                        window.requestAnimationFrame(()=>{
+                            window.location.href = '/front/page/address.html'
+                        })
+                    },
+                    //获取购物车数据
+                    async getCartData(){
+                        const res = await cartListApi({})
+                        if(res.code === 1){
+                            this.cartData = res.data
+                        }else{
+                            this.$notify({ type:'warning', message:res.msg});
+                        }
+                    },
+                    async goToPaySuccess(){
+                        const params = {
+                            remark:this.note,
+                            payMethod:1,
+                            addressBookId:this.address.id,
+                            couponId: this.selectedCoupon ? this.selectedCoupon.id : null
+                        }
+                        const res = await addOrderApi(params)
+                        if(res.code === 1){
+                            window.requestAnimationFrame(()=>{
+                                window.location.replace('/front/page/pay-success.html')
+                            })
+                        }else{
+                            this.$notify({ type:'warning', message:res.msg});
+                        }
+                    },
+                    // 加载未使用的优惠券
+                    async loadUnusedCoupons(){
+                        try {
+                            const res = await getMyCoupons(0)
+                            if(res.code === 1){
+                                this.unusedCoupons = res.data || []
+                            }
+                        } catch(e){ console.warn('加载优惠券失败', e) }
+                    },
+                    // 判断优惠券是否不可用（金额不满足满减条件）
+                    isCouponUnusable(uc){
+                        if(!uc || !uc.coupon) return true
+                        if(uc.coupon.couponType === 1){
+                            // 满减券：判断原价是否满足门槛
+                            return Number(this.goodsPrice) < Number(uc.coupon.fullMoney)
+                        }
+                        return false
+                    },
+                    // 选择优惠券
+                    async selectCoupon(uc){
+                        this.showCouponPicker = false
+                        this.selectedCoupon = uc
+                        if(!uc){
+                            // 不使用优惠券
+                            this.discountAmount = '0.00'
+                            this.payAmount = this.goodsPrice
+                            return
+                        }
+                        // 调用后端计算优惠
+                        try {
+                            const items = this.cartData.map(item => ({
+                                dishId: item.dishId,
+                                setmealId: item.setmealId,
+                                name: item.name,
+                                amount: item.amount,
+                                number: item.number
+                            }))
+                            const res = await calcDiscount({ couponId: uc.id, items: items })
+                            if(res.code === 1){
+                                this.discountAmount = Number(res.data.discountAmount || 0).toFixed(2)
+                                this.payAmount = Number(res.data.payAmount || 0).toFixed(2)
+                            } else {
+                                this.$notify({ type:'warning', message: res.msg || '优惠计算失败' })
+                                this.selectedCoupon = null
+                                this.discountAmount = '0.00'
+                            }
+                        } catch(e){
+                            this.$notify({ type:'warning', message:'优惠计算失败' })
+                            this.selectedCoupon = null
+                            this.discountAmount = '0.00'
+                        }
+                    },
+                    //网络图片路径转换
+                    imgPathConvert(path){
+                        return imgPath(path)
+                    },
+                }
+            })
+            </script>
+        </body>
+    </html>
